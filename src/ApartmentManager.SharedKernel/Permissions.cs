@@ -1,20 +1,24 @@
 namespace ApartmentManager.SharedKernel;
 
-/// <summary>Mã quyền cho nhân viên Ban quản lý. Vai trò = tập mã quyền (Quản trị › Vai trò).</summary>
+/// <summary>Mã quyền cho nhân viên Ban quản lý. Vai trò = tập mã quyền (Quản trị › Vai trò).
+/// Quyền hiệu lực của một người = hợp quyền các vai trò + quyền cấp thêm − quyền bị chặn.</summary>
 public static class Permissions
 {
     public const string AdminUsers = "admin.users";
     public const string AdminRoles = "admin.roles";
     public const string AdminAudit = "admin.audit";
     public const string ProjectAll = "project.all";             // làm việc với mọi dự án
-    public const string ProjectManage = "project.manage";       // dự án, toà, căn hộ, danh mục
+    public const string ProjectManage = "project.manage";       // dự án, toà, căn hộ
+    public const string CatalogManage = "catalog.manage";       // danh mục dùng chung, phòng ban, chức vụ, đối tác
 
     public const string ResidentView = "resident.view";
     public const string ResidentManage = "resident.manage";     // cư dân, nhân khẩu, tài khoản app
+    public const string ResidentDelete = "resident.delete";     // xoá nhân khẩu khỏi căn hộ
     public const string VehicleManage = "vehicle.manage";
 
     public const string BillingView = "billing.view";
-    public const string BillingManage = "billing.manage";       // bảng giá, lập & phát hành hoá đơn
+    public const string BillingManage = "billing.manage";       // bảng giá, lập hoá đơn nháp, điều chỉnh
+    public const string BillingIssue = "billing.issue";         // phát hành, huỷ hoá đơn, khoá sổ kỳ
     public const string BillingCollect = "billing.collect";     // ghi nhận / xác nhận thanh toán
     public const string MeterRecord = "meter.record";           // ghi chỉ số điện nước
 
@@ -22,35 +26,62 @@ public static class Permissions
     public const string TicketManage = "ticket.manage";         // tiếp nhận, phân công
     public const string TicketHandle = "ticket.handle";         // kỹ thuật xử lý
 
-    public const string AmenityManage = "amenity.manage";
-    public const string NoticeManage = "notice.manage";
+    public const string AmenityManage = "amenity.manage";       // cấu hình tiện ích, đặt hộ
+    public const string AmenityApprove = "amenity.approve";     // duyệt / từ chối / huỷ lượt đặt
+    public const string NoticeManage = "notice.manage";         // soạn thông báo
+    public const string NoticePublish = "notice.publish";       // đăng / lưu trữ thông báo
     public const string SecurityDesk = "security.desk";         // bảo vệ / lễ tân: khách, bưu phẩm
     public const string OpsManage = "ops.manage";               // thiết bị, bảo trì
 
-    public sealed record PermissionInfo(string Code, string Name, string Group);
+    public const string ReportExport = "report.export";         // xuất dữ liệu báo cáo ra file
+    public const string ReportDesign = "report.design";         // tạo / sửa báo cáo động bằng câu lệnh SQL
+
+    /// <param name="Action">Nhãn cột trong ma trận quyền (Xem, Quản lý, Duyệt...).</param>
+    public sealed record PermissionInfo(string Code, string Name, string Group, string Action);
 
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
-        new(AdminUsers, "Quản lý người dùng", "Quản trị"),
-        new(AdminRoles, "Quản lý vai trò & phân quyền", "Quản trị"),
-        new(AdminAudit, "Xem nhật ký hệ thống", "Quản trị"),
-        new(ProjectAll, "Làm việc với tất cả dự án", "Quản trị"),
-        new(ProjectManage, "Quản lý dự án, toà, căn hộ, danh mục", "Dự án"),
-        new(ResidentView, "Xem cư dân", "Cư dân"),
-        new(ResidentManage, "Quản lý cư dân & tài khoản app", "Cư dân"),
-        new(VehicleManage, "Quản lý xe & thẻ xe", "Cư dân"),
-        new(BillingView, "Xem hoá đơn & công nợ", "Phí dịch vụ"),
-        new(BillingManage, "Bảng giá, lập & phát hành hoá đơn", "Phí dịch vụ"),
-        new(BillingCollect, "Thu tiền, xác nhận thanh toán", "Phí dịch vụ"),
-        new(MeterRecord, "Ghi chỉ số điện, nước", "Phí dịch vụ"),
-        new(TicketView, "Xem phản ánh", "Phản ánh"),
-        new(TicketManage, "Tiếp nhận & phân công phản ánh", "Phản ánh"),
-        new(TicketHandle, "Xử lý phản ánh", "Phản ánh"),
-        new(AmenityManage, "Quản lý tiện ích & duyệt đặt chỗ", "Tiện ích"),
-        new(NoticeManage, "Đăng thông báo cư dân", "Thông báo"),
-        new(SecurityDesk, "An ninh: khách ra vào, bưu phẩm", "An ninh"),
-        new(OpsManage, "Thiết bị & bảo trì", "Vận hành"),
+        new(AdminUsers, "Quản lý người dùng", "Quản trị", "Quản lý"),
+        new(AdminRoles, "Quản lý vai trò & phân quyền", "Quản trị", "Quản lý"),
+        new(AdminAudit, "Xem nhật ký thao tác", "Quản trị", "Xem"),
+        new(ProjectAll, "Làm việc với tất cả dự án", "Quản trị", "Phạm vi"),
+        new(ProjectManage, "Quản lý dự án, toà, căn hộ", "Dự án & danh mục", "Quản lý"),
+        new(CatalogManage, "Quản lý danh mục, phòng ban, đối tác", "Dự án & danh mục", "Quản lý"),
+        new(ResidentView, "Xem cư dân", "Cư dân", "Xem"),
+        new(ResidentManage, "Thêm/sửa cư dân, nhân khẩu, tài khoản app", "Cư dân", "Thêm / sửa"),
+        new(ResidentDelete, "Xoá nhân khẩu khỏi căn hộ", "Cư dân", "Xoá"),
+        new(VehicleManage, "Quản lý xe & thẻ xe", "Cư dân", "Thêm / sửa"),
+        new(BillingView, "Xem hoá đơn & công nợ", "Phí dịch vụ", "Xem"),
+        new(BillingManage, "Bảng giá, lập hoá đơn nháp, điều chỉnh", "Phí dịch vụ", "Thêm / sửa"),
+        new(BillingIssue, "Phát hành, huỷ hoá đơn, khoá sổ kỳ", "Phí dịch vụ", "Duyệt"),
+        new(BillingCollect, "Thu tiền, xác nhận thanh toán", "Phí dịch vụ", "Duyệt"),
+        new(MeterRecord, "Ghi chỉ số điện, nước", "Phí dịch vụ", "Thêm / sửa"),
+        new(TicketView, "Xem phản ánh", "Phản ánh", "Xem"),
+        new(TicketManage, "Tiếp nhận & phân công phản ánh", "Phản ánh", "Duyệt"),
+        new(TicketHandle, "Xử lý phản ánh", "Phản ánh", "Thêm / sửa"),
+        new(AmenityManage, "Cấu hình tiện ích, đặt hộ cư dân", "Tiện ích", "Thêm / sửa"),
+        new(AmenityApprove, "Duyệt / từ chối / huỷ lượt đặt", "Tiện ích", "Duyệt"),
+        new(NoticeManage, "Soạn thông báo cư dân", "Thông báo", "Thêm / sửa"),
+        new(NoticePublish, "Đăng / lưu trữ thông báo", "Thông báo", "Duyệt"),
+        new(SecurityDesk, "An ninh: khách ra vào, bưu phẩm", "An ninh", "Thêm / sửa"),
+        new(OpsManage, "Thiết bị & bảo trì", "Vận hành", "Thêm / sửa"),
+        new(ReportExport, "Xuất dữ liệu báo cáo ra file", "Báo cáo", "Xuất"),
+        new(ReportDesign, "Tạo / sửa báo cáo động (SQL)", "Báo cáo", "Quản lý"),
     ];
+
+    /// <summary>Quyền mới tách ra từ quyền cũ: vai trò đang có quyền cũ được cấp thêm quyền mới khi nâng cấp
+    /// (giữ nguyên những gì người dùng làm được trước đó).</summary>
+    public static readonly IReadOnlyDictionary<string, string> SplitFrom = new Dictionary<string, string>
+    {
+        [CatalogManage] = ProjectManage,
+        [ResidentDelete] = ResidentManage,
+        [BillingIssue] = BillingManage,
+        [AmenityApprove] = AmenityManage,
+        [NoticePublish] = NoticeManage,
+        [ReportExport] = BillingView,
+    };
+
+    public static PermissionInfo? Find(string code) => All.FirstOrDefault(p => p.Code == code);
 }
 
 /// <summary>Loại đối tượng cho file đính kèm, thông báo.</summary>

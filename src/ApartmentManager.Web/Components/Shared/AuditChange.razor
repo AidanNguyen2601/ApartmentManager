@@ -1,0 +1,10 @@
+@* Một thay đổi trong nhật ký: "Trường: cũ → mới" *@
+<div class="audit-change">
+    <span class="muted">@T(C.Field):</span>
+    @if (C.From is not null && C.To is not null) { <s class="muted">@T(C.From)</s> <span>→</span> <b>@T(C.To)</b> }
+    else if (C.From is not null) { <s class="muted">@T(C.From)</s> }
+    else { <b>@(C.To ?? "(trống)")</b> }
+</div>
+@code {
+    [Parameter, EditorRequired] public AuditText.Change C { get; set; } = default!;
+}

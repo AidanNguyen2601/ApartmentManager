@@ -1,0 +1,122 @@
+@using ApartmentManager.Modules.Reports
+@inherits AppPage
+@inject ReportService Reports
+@inject ReportEngine Engine
+@inject IJSRuntime JS
+@* Chạy và hiển thị một báo cáo: tham số → biểu đồ → bảng (lưới dùng chung) → xuất CSV. *@
+
+@if (_params.Count > 0)
+{
+    <div class="toolbar report-params">
+        @foreach (var p in _params)
+        {
+            @if (p.Kind == ParamKind.Date)
+            {
+                <MudDatePicker Label="@T(p.Label)" Date="AsDate(p.Name)" DateChanged="d => SetDate(p.Name, d)" DateFormat="dd/MM/yyyy" Editable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
+            }
+            else
+            {
+                <MudSelect T="int" Label="@T(p.Label)" Value="(int)_values[p.Name]" ValueChanged="v => { _values[p.Name] = v; return Run(); }" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                    @foreach (var per in _periodOptions) { <MudSelectItem T="int" Value="per">@L.Period(per)</MudSelectItem> }
+                </MudSelect>
+            }
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Run" Disabled="Busy">@T("Xem báo cáo")</MudButton>
+    </div>
+}
+
+@if (_running) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" /> }
+@if (_error is not null) { <MudAlert Severity="Severity.Warning" Class="mb-2">@T(_error)</MudAlert> }
+
+@if (_result is not null)
+{
+    @if (Report.Chart != ChartKind.None && _result.Rows.Count > 0)
+    {
+        <div class="report-chart"><ReportChart Result="_result" Kind="Report.Chart" Values="Report.ChartValues" Title="@Report.Name" Compact="Compact" /></div>
+    }
+    @if (!HideTable)
+    {
+        <AppGrid T="object[]" GridKey="@($"report:{Report.Code}")" Items="GridRows" EmptyText="@T("Không có dữ liệu trong khoảng đã chọn.")">
+            <ToolBar>
+                <div class="toolbar report-meta">
+                    <span class="muted">@T("{0} dòng", _result.Rows.Count.ToString("N0")) · @_result.ElapsedMs ms @(_result.Truncated ? "· " + T("chỉ hiện {0} dòng đầu", ReportEngine.MaxRows.ToString("N0")) : "")</span>
+                    <span class="flex-grow-1"></span>
+                    @if (Can(Permissions.ReportExport))
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.FileDownload" OnClick="Export">@T("Xuất CSV (Excel)")</MudButton>
+                    }
+                </div>
+            </ToolBar>
+            <Columns>
+                @for (var i = 0; i < _result.Columns.Count; i++)
+                {
+                    var idx = i;
+                    var col = _result.Columns[idx];
+                    <GridCol Key="@col.Name" Title="@col.Name" Num="@ReportFormat.IsNumeric(col.Kind)" Required="@(idx == 0)">@ReportFormat.Display(context[idx], col.Kind)</GridCol>
+                }
+            </Columns>
+        </AppGrid>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ReportInfo Report { get; set; } = default!;
+    /// <summary>Câu lệnh chạy thử (màn hình thiết kế); null = chạy báo cáo đã lưu theo mã.</summary>
+    [Parameter] public string? TestSql { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool HideTable { get; set; }
+    [Parameter] public bool AutoRun { get; set; } = true;
+
+    private List<ReportParam> _params = [];
+    private Dictionary<string, object> _values = [];
+    private List<int> _periodOptions = [];
+    private ReportResult? _result;
+    // Lưới dùng mảng object (giá trị null vẫn giữ nguyên, chỉ khác chú thích nullable)
+    private IReadOnlyList<object[]> GridRows => (IReadOnlyList<object[]>)(object)_result!.Rows;
+    private string? _error;
+    private bool _running;
+    private string? _lastKey;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = Report.Code + "|" + (TestSql ?? Report.Sql);
+        if (key == _lastKey) return;
+        _lastKey = key;
+        _params = ReportEngine.ParamsOf(TestSql ?? Report.Sql);
+        var defaults = Engine.DefaultValues();
+        foreach (var p in _params) _values.TryAdd(p.Name, defaults[p.Name]);
+        _periodOptions = [];
+        for (int i = 0, per = Period.Of(Fmt.Today); i < 24; i++, per = Period.Previous(per)) _periodOptions.Add(per);
+        _result = null;
+        if (AutoRun) await Run();
+    }
+
+    public async Task Run()
+    {
+        _running = true; _error = null;
+        try
+        {
+            _result = TestSql is not null ? await Reports.TestAsync(TestSql, _values) : await Reports.RunAsync(Report.Code, _values);
+        }
+        catch (AppException ex) { _error = ex.Message; _result = null; }
+        catch (Exception) { _error = "Có lỗi khi chạy báo cáo. Vui lòng thử lại."; _result = null; }
+        finally { _running = false; }
+    }
+
+    private DateTime? AsDate(string name) => _values[name] is DateOnly d ? d.ToDateTime(TimeOnly.MinValue) : null;
+    private Task SetDate(string name, DateTime? d)
+    {
+        if (d is { } x) _values[name] = DateOnly.FromDateTime(x);
+        return Run();
+    }
+
+    private async Task Export()
+    {
+        if (_result is null) return;
+        byte[]? bytes = null;
+        if (await Run(async () => { bytes = Reports.ExportCsv(_result); await Task.CompletedTask; }) && bytes is not null)
+            try { await JS.InvokeVoidAsync("am.download", $"{Report.Code}-{Fmt.Today:yyyyMMdd}.csv", Convert.ToBase64String(bytes), "text/csv;charset=utf-8"); }
+            catch (JSException) { Snackbar.Add(T("Trình duyệt không tải được file."), Severity.Warning); }
+            catch (JSDisconnectedException) { }
+    }
+}

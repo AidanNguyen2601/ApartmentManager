@@ -1,38 +1,41 @@
 @inherits AppPage
 @inject CatalogService Catalog
 <div class="toolbar">
-    <MudSelect T="CatalogCategory" Value="_cat" ValueChanged="c => { _cat = c; return Reload(); }" Label="Danh mục" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+    <MudSelect T="CatalogCategory" Value="_cat" ValueChanged="c => { _cat = c; return Reload(); }" Label="@T("Danh mục")" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
         @foreach (var c in Enum.GetValues<CatalogCategory>()) { <MudSelectItem Value="c">@CatalogService.CategoryName(c)</MudSelectItem> }
     </MudSelect>
     <span class="flex-grow-1"></span>
-    @if (Can(Permissions.ProjectManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm</MudButton> }
+    @if (Can(Permissions.CatalogManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("Thêm")</MudButton> }
 </div>
-<MudSimpleTable Dense="true" Hover="true">
-    <thead><tr><th>Mã</th><th>Tên</th><th>Mô tả</th><th class="num">Thứ tự</th><th></th></tr></thead>
-    <tbody>
-    @foreach (var i in _items)
-    {
-        <tr class="@(i.IsActive ? "" : "muted")"><td>@i.Code</td><td>@i.Name</td><td>@i.Description</td><td class="num">@i.SortOrder</td>
-            <td class="nowrap">@if (Can(Permissions.ProjectManage)) {
-                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(i)" />
-                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => Delete(i)" /> }</td></tr>
-    }
-    </tbody>
-</MudSimpleTable>
+<AppGrid GridKey="catalog-items" Items="_items" EmptyText="@T("Danh mục chưa có mục nào.")" RowClass="@(i => i.IsActive ? null : "muted")">
+    <Columns>
+        <GridCol Key="code" Title="@T("Mã")">@context.Code</GridCol>
+        <GridCol Key="name" Title="@T("Tên")" Required="true">@context.Name</GridCol>
+        <GridCol Key="desc" Title="@T("Mô tả")">@context.Description</GridCol>
+        <GridCol Key="order" Title="@T("Thứ tự")" Num="true">@context.SortOrder</GridCol>
+        @if (Can(Permissions.CatalogManage))
+        {
+            <GridCol Key="actions" Title="@T("Thao tác")" CellClass="nowrap">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(context)" aria-label="@T("Sửa")" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => Delete(context)" aria-label="@T("Xoá")" />
+            </GridCol>
+        }
+    </Columns>
+</AppGrid>
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
     <TitleContent>@CatalogService.CategoryName(_cat)</TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudTextField @bind-Value="_m.Code" Label="Mã" Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="_m.Name" Label="Tên" Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="_m.Description" Label="Mô tả" Variant="Variant.Outlined" />
-            <MudNumericField @bind-Value="_m.SortOrder" Label="Thứ tự" Variant="Variant.Outlined" />
-            <MudSwitch @bind-Value="_m.IsActive" Label="Đang sử dụng" Color="Color.Primary" />
+            <MudTextField @bind-Value="_m.Code" Label="@T("Mã")" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_m.Name" Label="@T("Tên")" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_m.Description" Label="@T("Mô tả")" Variant="Variant.Outlined" />
+            <MudNumericField @bind-Value="_m.SortOrder" Label="@T("Thứ tự")" Variant="Variant.Outlined" />
+            <MudSwitch @bind-Value="_m.IsActive" Label="@T("Đang sử dụng")" Color="Color.Primary" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => _open = false">Huỷ</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton>
+        <MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">@T("Lưu")</MudButton>
     </DialogActions>
 </MudDialog>
 @code {

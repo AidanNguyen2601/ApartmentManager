@@ -3,13 +3,13 @@
 @using Microsoft.AspNetCore.Components.Forms
 <MudPaper Class="pa-3" Outlined="true">
     <div class="d-flex align-center mb-2">
-        <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><MudIcon Icon="@Icons.Material.Outlined.AttachFile" Size="Size.Small" /> @Title (@_items.Count)</MudText>
+        <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><MudIcon Icon="@Icons.Material.Outlined.AttachFile" Size="Size.Small" /> @T(Title) (@_items.Count)</MudText>
         @if (_canEdit)
         {
             <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="Upload" MaximumFileCount="10">
                 <CustomContent>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Upload" Disabled="Busy"
-                               OnClick="@context.OpenFilePickerAsync">Tải lên</MudButton>
+                               OnClick="@context.OpenFilePickerAsync">@T("Tải lên")</MudButton>
                 </CustomContent>
             </MudFileUpload>
         }
@@ -17,7 +17,7 @@
     @if (Busy) { <MudProgressLinear Indeterminate Color="Color.Primary" /> }
     @if (_items.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="muted">Chưa có file.</MudText>
+        <MudText Typo="Typo.body2" Class="muted">@T("Chưa có file.")</MudText>
     }
     else
     {

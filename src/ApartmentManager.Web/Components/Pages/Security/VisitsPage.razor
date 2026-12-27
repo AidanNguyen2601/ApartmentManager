@@ -3,92 +3,90 @@
 @inject SecurityService Svc
 @inject ProjectService Projects
 @inject CatalogService Catalog
-<PageTitle2 Title="Khách ra vào" Subtitle="Quét / nhập mã khách cư dân đã đăng ký trên app, ghi nhận khách vãng lai và check-out">
-    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="OpenWalkIn">Khách vãng lai</MudButton></Actions>
+<PageTitle2 Title="@T("Khách ra vào")" Subtitle="@T("Quét / nhập mã khách cư dân đã đăng ký trên app, ghi nhận khách vãng lai và check-out")">
+    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="OpenWalkIn">@T("Khách vãng lai")</MudButton></Actions>
 </PageTitle2>
 <MudGrid>
     <MudItem xs="12" md="4">
         <MudPaper Outlined="true" Class="pa-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Kiểm tra mã khách</MudText>
-            <MudTextField @bind-Value="_code" Label="Mã 6 ký tự" Variant="Variant.Outlined" Immediate="true" OnKeyUp="@(e => e.Key == "Enter" ? Find() : Task.CompletedTask)"
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Kiểm tra mã khách")</MudText>
+            <MudTextField @bind-Value="_code" Label="@T("Mã 6 ký tự")" Variant="Variant.Outlined" Immediate="true" OnKeyUp="@(e => e.Key == "Enter" ? Find() : Task.CompletedTask)"
                           Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" OnAdornmentClick="Find" Class="code-input" />
             @if (_found is not null)
             {
                 <MudPaper Outlined="true" Class="pa-3 mt-3">
                     <div class="d-flex"><b class="flex-grow-1">@_found.VisitorName</b><StatusChip Value="L.Of(_found.Status)" /></div>
                     <dl class="info mt-2">
-                        <dt>Đến căn</dt><dd><b>@_found.ApartmentCode</b></dd>
-                        <dt>Số người</dt><dd>@_found.GroupSize</dd>
-                        <dt>Hiệu lực</dt><dd>@Fmt.D(_found.VisitDate)@(_found.ValidUntil is null ? "" : $" → {Fmt.D(_found.ValidUntil)}")</dd>
-                        @if (_found.Purpose is not null) { <dt>Mục đích</dt><dd>@_found.Purpose</dd> }
-                        @if (_found.VehiclePlate is not null) { <dt>Biển số</dt><dd>@_found.VehiclePlate</dd> }
-                        @if (_found.Note is not null) { <dt>Ghi chú</dt><dd>@_found.Note</dd> }
+                        <dt>@T("Đến căn")</dt><dd><b>@_found.ApartmentCode</b></dd>
+                        <dt>@T("Số người")</dt><dd>@_found.GroupSize</dd>
+                        <dt>@T("Hiệu lực")</dt><dd>@Fmt.D(_found.VisitDate)@(_found.ValidUntil is null ? "" : $" → {Fmt.D(_found.ValidUntil)}")</dd>
+                        @if (_found.Purpose is not null) { <dt>@T("Mục đích")</dt><dd>@_found.Purpose</dd> }
+                        @if (_found.VehiclePlate is not null) { <dt>@T("Biển số")</dt><dd>@_found.VehiclePlate</dd> }
+                        @if (_found.Note is not null) { <dt>@T("Ghi chú")</dt><dd>@_found.Note</dd> }
                     </dl>
                     <div class="d-flex gap-2 mt-3">
                         @if (_found.Status is VisitStatus.Registered || (_found.Status == VisitStatus.CheckedOut && _found.ValidUntil is not null))
-                        { <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" OnClick="() => CheckIn(_found)">Cho vào</MudButton> }
+                        { <MudButton Variant="Variant.Filled" Color="Color.Success" FullWidth="true" OnClick="() => CheckIn(_found)">@T("Cho vào")</MudButton> }
                         @if (_found.Status == VisitStatus.CheckedIn) { <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="() => CheckOut(_found)">Check-out</MudButton> }
                     </div>
                 </MudPaper>
             }
-            else if (_notFound) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">Không tìm thấy mã trong dự án.</MudAlert> }
+            else if (_notFound) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@T("Không tìm thấy mã trong dự án.")</MudAlert> }
         </MudPaper>
     </MudItem>
     <MudItem xs="12" md="8">
         <MudPaper Outlined="true" Class="pa-3">
-            <div class="toolbar">
-                <MudDatePicker Date="_date" DateChanged="d => { _date = d; _page = 1; return Reload(); }" Label="Ngày" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" Clearable="true" />
-                <MudSelect T="VisitStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-                    @foreach (var s in Enum.GetValues<VisitStatus>()) { <MudSelectItem T="VisitStatus?" Value="s">@SecurityService.VisitStatusName(s)</MudSelectItem> }
-                </MudSelect>
-                <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Tên, SĐT, biển số, căn" Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
-            </div>
-            <MudSimpleTable Dense="true" Hover="true">
-                <thead><tr><th>Khách</th><th>Căn</th><th>Mã</th><th>Vào</th><th>Ra</th><th>Trạng thái</th><th></th></tr></thead>
-                <tbody>
-                @foreach (var v in _data?.Items ?? [])
-                {
-                    <tr><td><b>@v.VisitorName</b> @if (v.GroupSize > 1) { <small>(@v.GroupSize người)</small> }<br /><small class="muted">@v.Phone @v.VehiclePlate @v.Purpose @(v.IsWalkIn ? "· vãng lai" : "")</small></td>
-                        <td>@v.ApartmentCode</td><td><code>@v.AccessCode</code></td><td class="nowrap">@Fmt.T2(v.CheckInAt)</td><td class="nowrap">@Fmt.T2(v.CheckOutAt)</td>
-                        <td><StatusChip Value="L.Of(v.Status)" /></td>
-                        <td class="nowrap">
-                            @if (v.Status is VisitStatus.Registered || (v.Status == VisitStatus.CheckedOut && v.ValidUntil is not null)) { <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => CheckIn(v)">Cho vào</MudButton> }
-                            @if (v.Status == VisitStatus.CheckedIn) { <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => CheckOut(v)">Check-out</MudButton> }
-                        </td></tr>
-                }
-                </tbody>
-            </MudSimpleTable>
-            @if (_data is { Total: 0 }) { <Empty Text="Không có khách." /> }
-            @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+            <AppGrid @ref="_grid" GridKey="visits" ServerData="LoadPage" EmptyText="@T("Không có khách.")">
+                <ToolBar>
+                    <div class="toolbar">
+                        <MudDatePicker Date="_date" DateChanged="d => { _date = d; return Reload(); }" Label="@T("Ngày")" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" Clearable="true" />
+                        <MudSelect T="VisitStatus?" Value="_status" ValueChanged="s => { _status = s; return Reload(); }" Label="@T("Trạng thái")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                            @foreach (var s in Enum.GetValues<VisitStatus>()) { <MudSelectItem T="VisitStatus?" Value="s">@SecurityService.VisitStatusName(s)</MudSelectItem> }
+                        </MudSelect>
+                        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Tên, SĐT, biển số, căn")" Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+                    </div>
+                </ToolBar>
+                <Columns>
+                    <GridCol Key="visitor" Title="@T("Khách")" Required="true"><b>@context.VisitorName</b> @if (context.GroupSize > 1) { <small>@T("({0} người)", context.GroupSize)</small> }<br /><small class="muted">@context.Phone @context.VehiclePlate @context.Purpose @(context.IsWalkIn ? "· vãng lai" : "")</small></GridCol>
+                    <GridCol Key="apartment" Title="@T("Căn")">@context.ApartmentCode</GridCol>
+                    <GridCol Key="code" Title="@T("Mã")"><code>@context.AccessCode</code></GridCol>
+                    <GridCol Key="in" Title="@T("Vào")" CellClass="nowrap">@Fmt.T2(context.CheckInAt)</GridCol>
+                    <GridCol Key="out" Title="Ra" CellClass="nowrap">@Fmt.T2(context.CheckOutAt)</GridCol>
+                    <GridCol Key="status" Title="@T("Trạng thái")"><StatusChip Value="L.Of(context.Status)" /></GridCol>
+                    <GridCol Key="actions" Title="@T("Thao tác")" CellClass="nowrap">
+                        @if (context.Status is VisitStatus.Registered || (context.Status == VisitStatus.CheckedOut && context.ValidUntil is not null)) { <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => CheckIn(context)">@T("Cho vào")</MudButton> }
+                        @if (context.Status == VisitStatus.CheckedIn) { <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => CheckOut(context)">Check-out</MudButton> }
+                    </GridCol>
+                </Columns>
+            </AppGrid>
         </MudPaper>
     </MudItem>
 </MudGrid>
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent>Khách vãng lai</TitleContent>
+    <TitleContent>@T("Khách vãng lai")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="12" sm="7"><MudTextField @bind-Value="_w.Name" Label="Họ tên khách" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12" sm="5"><MudTextField @bind-Value="_w.Phone" Label="Điện thoại" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudAutocomplete T="ApartmentItem" @bind-Value="_w.Apt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="Đến căn hộ" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudSelect T="Guid?" @bind-Value="_w.Purpose" Label="Mục đích" Variant="Variant.Outlined" Clearable="true">
+            <MudItem xs="12" sm="7"><MudTextField @bind-Value="_w.Name" Label="@T("Họ tên khách")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" sm="5"><MudTextField @bind-Value="_w.Phone" Label="@T("Điện thoại")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudAutocomplete T="ApartmentItem" @bind-Value="_w.Apt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="@T("Đến căn hộ")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSelect T="Guid?" @bind-Value="_w.Purpose" Label="@T("Mục đích")" Variant="Variant.Outlined" Clearable="true">
                 @foreach (var p in _purposes) { <MudSelectItem T="Guid?" Value="p.Id">@p.Name</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="4"><MudNumericField @bind-Value="_w.Group" Label="Số người" Min="1" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="4"><MudTextField @bind-Value="_w.Plate" Label="Biển số xe" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="4"><MudTextField @bind-Value="_w.IdNo" Label="Giấy tờ (lưu 4 số cuối)" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_w.Note" Label="Ghi chú" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudNumericField @bind-Value="_w.Group" Label="@T("Số người")" Min="1" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_w.Plate" Label="@T("Biển số xe")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_w.IdNo" Label="@T("Giấy tờ (lưu 4 số cuối)")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_w.Note" Label="@T("Ghi chú")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
-        <MudText Typo="Typo.caption" Class="muted">Cư dân của căn hộ sẽ nhận thông báo có khách vào toà.</MudText>
+        <MudText Typo="Typo.caption" Class="muted">@T("Cư dân của căn hộ sẽ nhận thông báo có khách vào toà.")</MudText>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy || _w.Apt is null" OnClick="SaveWalkIn">Cho vào</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy || _w.Apt is null" OnClick="SaveWalkIn">@T("Cho vào")</MudButton></DialogActions>
 </MudDialog>
 @code {
     private sealed class WalkIn { public string? Name { get; set; } public string? Phone { get; set; } public ApartmentItem? Apt { get; set; } public Guid? Purpose { get; set; } public int Group { get; set; } = 1; public string? Plate { get; set; } public string? IdNo { get; set; } public string? Note { get; set; } }
-    private PagedResult<VisitView>? _data;
+    private AppGrid<VisitView>? _grid;
     private DateTime? _date = Fmt.NowLocal.Date;
     private VisitStatus? _status;
     private string? _search, _code;
-    private int _page = 1;
     private VisitView? _found;
     private bool _notFound, _open;
     private WalkIn _w = new();
@@ -100,10 +98,11 @@
         if (Me.ProjectId is null) return;
         if (Nav.Uri.Contains("status=CheckedIn")) { _status = VisitStatus.CheckedIn; _date = null; }
         _purposes = await Catalog.ItemsAsync(CatalogCategory.VisitPurpose, activeOnly: true);
-        await Reload();
     }
 
-    private async Task Reload() => _data = await Load(() => Svc.VisitsAsync(Fmt.FromPicker(_date), _status, _search, _page, 30));
+    private Task<PagedResult<VisitView>?> LoadPage(int page, int size) =>
+        Me.ProjectId is null ? Task.FromResult<PagedResult<VisitView>?>(null) : Load(() => Svc.VisitsAsync(Fmt.FromPicker(_date), _status, _search, page, size));
+    private Task Reload(bool resetPage = true) => _grid?.ReloadAsync(resetPage) ?? Task.CompletedTask;
 
     private async Task Find()
     {
@@ -112,8 +111,8 @@
         _notFound = _found is null;
     }
 
-    private async Task CheckIn(VisitView v) { if (await Run(() => Svc.CheckInAsync(v.Id), $"Đã cho {v.VisitorName} vào — cư dân đã được báo")) { await Reload(); if (_found?.Id == v.Id) await Find(); } }
-    private async Task CheckOut(VisitView v) { if (await Run(() => Svc.CheckOutAsync(v.Id), "Đã check-out")) { await Reload(); if (_found?.Id == v.Id) await Find(); } }
+    private async Task CheckIn(VisitView v) { if (await Run(() => Svc.CheckInAsync(v.Id), $"Đã cho {v.VisitorName} vào — cư dân đã được báo")) { await Reload(false); if (_found?.Id == v.Id) await Find(); } }
+    private async Task CheckOut(VisitView v) { if (await Run(() => Svc.CheckOutAsync(v.Id), "Đã check-out")) { await Reload(false); if (_found?.Id == v.Id) await Find(); } }
 
     private async Task<IEnumerable<ApartmentItem>> SearchApts(string? q, CancellationToken ct)
     {
@@ -126,6 +125,6 @@
     private async Task SaveWalkIn()
     {
         if (await Run(() => Svc.RegisterAsync(new NewVisit(_w.Apt!.Id, _w.Name ?? "", _w.Phone, _w.Group, _w.Plate, _w.Purpose, _w.Note, Fmt.Today, null, _w.IdNo)), "Đã ghi nhận khách vào"))
-        { _open = false; await Reload(); }
+        { _open = false; await Reload(false); }
     }
 }

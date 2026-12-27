@@ -2,52 +2,56 @@
 @inherits AppPage
 @inject BillingService Svc
 @inject ProjectService Projects
-<PageTitle2 Title="Hoá đơn" Subtitle="Hoá đơn phí dịch vụ theo kỳ: phí quản lý, nước, điện, gửi xe, tiện ích" />
+<PageTitle2 Title="@T("Hoá đơn")" Subtitle="@T("Hoá đơn phí dịch vụ theo kỳ: phí quản lý, nước, điện, gửi xe, tiện ích")" />
 <MudPaper Outlined="true" Class="pa-3">
-    <div class="toolbar">
-        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Mã căn, mã hoá đơn, nội dung CK" Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
-        <MudSelect T="int?" Value="_period" ValueChanged="p => { _period = p; _page = 1; return Reload(); }" Label="Kỳ" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var p in _periods) { <MudSelectItem T="int?" Value="p.Period">@L.Period(p.Period)</MudSelectItem> }
-        </MudSelect>
-        <MudSelect T="InvoiceStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var s in Enum.GetValues<InvoiceStatus>()) { <MudSelectItem T="InvoiceStatus?" Value="s">@BillingService.StatusName(s)</MudSelectItem> }
-        </MudSelect>
-        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; _page = 1; return Reload(); }" Label="Toà" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }
-        </MudSelect>
-        <MudSwitch T="bool" Value="_overdue" ValueChanged="v => { _overdue = v; _page = 1; return Reload(); }" Label="Chỉ quá hạn" Color="Color.Error" />
-    </div>
-    <MudSimpleTable Dense="true" Hover="true" Class="clickable">
-        <thead><tr><th>Căn hộ</th><th>Kỳ</th><th>Mã hoá đơn</th><th class="num">Tổng tiền</th><th class="num">Đã thu</th><th class="num">Còn lại</th><th>Hạn</th><th>Trạng thái</th></tr></thead>
-        <tbody>
-        @foreach (var i in _data?.Items ?? [])
-        {
-            var overdue = i.IsPublished && i.DueDate < Fmt.Today && i.Status is InvoiceStatus.Unpaid or InvoiceStatus.Partial;
-            <tr @onclick="@(() => Nav.NavigateTo($"/billing/invoices/{i.Id}"))">
-                <td><b>@i.ApartmentCode</b> <small class="muted">@i.BuildingName</small></td><td>@L.Period(i.Period)</td><td>@i.Code</td>
-                <td class="num">@Fmt.Money(i.Total)</td><td class="num">@Fmt.Money(i.Paid)</td><td class="num"><b>@Fmt.Money(i.Status == InvoiceStatus.Cancelled ? 0 : i.Total - i.Paid)</b></td>
-                <td class="@(overdue ? "text-error" : "")">@Fmt.D(i.DueDate)</td>
-                <td><StatusChip Value="L.Of(i.Status)" /> @if (!i.IsPublished) { <StatusChip Text="Nháp" /> } @if (i.HasPendingPayment) { <StatusChip Text="Chờ xác nhận CK" Color="Color.Warning" /> }</td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_data is { Total: 0 }) { <Empty Text="Không có hoá đơn." /> }
-    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+    @if (_ready)
+    {
+        <AppGrid @ref="_grid" GridKey="invoices" ServerData="LoadPage" EmptyText="@T("Không có hoá đơn.")"
+                 OnRowClick="@((InvoiceListItem i) => Nav.NavigateTo($"/billing/invoices/{i.Id}"))">
+            <ToolBar>
+                <div class="toolbar">
+                    <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Mã căn, mã hoá đơn, nội dung CK")" Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+                    <MudSelect T="int?" Value="_period" ValueChanged="p => { _period = p; return Reload(); }" Label="@T("Kỳ")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                        @foreach (var p in _periods) { <MudSelectItem T="int?" Value="p.Period">@L.Period(p.Period)</MudSelectItem> }
+                    </MudSelect>
+                    <MudSelect T="InvoiceStatus?" Value="_status" ValueChanged="s => { _status = s; return Reload(); }" Label="@T("Trạng thái")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                        @foreach (var s in Enum.GetValues<InvoiceStatus>()) { <MudSelectItem T="InvoiceStatus?" Value="s">@BillingService.StatusName(s)</MudSelectItem> }
+                    </MudSelect>
+                    <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="@T("Toà")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                        @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }
+                    </MudSelect>
+                    <MudSwitch T="bool" Value="_overdue" ValueChanged="v => { _overdue = v; return Reload(); }" Label="@T("Chỉ quá hạn")" Color="Color.Error" />
+                </div>
+            </ToolBar>
+            <Columns>
+                <GridCol Key="apartment" Title="@T("Căn hộ")" Required="true"><b>@context.ApartmentCode</b> <small class="muted">@context.BuildingName</small></GridCol>
+                <GridCol Key="period" Title="@T("Kỳ")">@L.Period(context.Period)</GridCol>
+                <GridCol Key="code" Title="@T("Mã hoá đơn")">@context.Code</GridCol>
+                <GridCol Key="total" Title="@T("Tổng tiền")" Num="true">@Fmt.Money(context.Total)</GridCol>
+                <GridCol Key="paid" Title="@T("Đã thu")" Num="true">@Fmt.Money(context.Paid)</GridCol>
+                <GridCol Key="remain" Title="@T("Còn lại")" Num="true"><b>@Fmt.Money(context.Status == InvoiceStatus.Cancelled ? 0 : context.Total - context.Paid)</b></GridCol>
+                <GridCol Key="due" Title="@T("Hạn")"><span class="@(IsOverdue(context) ? "text-error" : "")">@Fmt.D(context.DueDate)</span></GridCol>
+                <GridCol Key="status" Title="@T("Trạng thái")">
+                    <StatusChip Value="L.Of(context.Status)" />
+                    @if (!context.IsPublished) { <StatusChip Text="@T("Nháp")" /> }
+                    @if (context.HasPendingPayment) { <StatusChip Text="@T("Chờ xác nhận CK")" Color="Color.Warning" /> }
+                </GridCol>
+            </Columns>
+        </AppGrid>
+    }
 </MudPaper>
 @code {
     [SupplyParameterFromQuery(Name = "period")] public int? PeriodQ { get; set; }
     [SupplyParameterFromQuery(Name = "overdue")] public bool? OverdueQ { get; set; }
-    private PagedResult<InvoiceListItem>? _data;
+    private AppGrid<InvoiceListItem>? _grid;
     private List<PeriodView> _periods = [];
     private List<BuildingItem> _buildings = [];
     private string? _search;
     private int? _period;
     private InvoiceStatus? _status;
     private Guid? _building;
-    private bool _overdue;
-    private int _page = 1;
+    private bool _overdue, _ready;
 
     protected override async Task OnInitializedAsync()
     {
@@ -55,8 +59,14 @@
         _period = PeriodQ; _overdue = OverdueQ == true;
         _periods = await Load(() => Svc.PeriodsAsync()) ?? [];
         _buildings = await Load(() => Projects.BuildingsAsync()) ?? [];
-        await Reload();
+        _ready = true;
     }
 
-    private async Task Reload() => _data = await Load(() => Svc.InvoicesAsync(_period, _status, _building, _search, _overdue, _page, 40));
+    private Task<PagedResult<InvoiceListItem>?> LoadPage(int page, int size) =>
+        Load(() => Svc.InvoicesAsync(_period, _status, _building, _search, _overdue, page, size));
+
+    private Task Reload() => _grid?.ReloadAsync() ?? Task.CompletedTask;
+
+    private static bool IsOverdue(InvoiceListItem i) =>
+        i.IsPublished && i.DueDate < Fmt.Today && i.Status is InvoiceStatus.Unpaid or InvoiceStatus.Partial;
 }

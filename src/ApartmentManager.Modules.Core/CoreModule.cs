@@ -18,6 +18,7 @@ public static class CoreModule
         s.AddScoped<AttachmentService>();
         s.AddScoped<AuditQueryService>();
         s.AddScoped<ProjectService>();
+        s.AddScoped<PreferenceService>();
         return s;
     }
 }

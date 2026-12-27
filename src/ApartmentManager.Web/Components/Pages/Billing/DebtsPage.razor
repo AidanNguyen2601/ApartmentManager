@@ -2,32 +2,31 @@
 @inherits AppPage
 @inject BillingService Svc
 @inject ProjectService Projects
-<PageTitle2 Title="Công nợ" Subtitle="Các căn còn hoá đơn chưa thanh toán đủ (đã phát hành)" />
+<PageTitle2 Title="@T("Công nợ")" Subtitle="@T("Các căn còn hoá đơn chưa thanh toán đủ (đã phát hành)")" />
 <div class="stat-row">
-    <div class="stat stat-error"><b>@Fmt.Money(_rows.Sum(r => r.Remaining))</b><span>Tổng công nợ</span></div>
-    <div class="stat stat-warning"><b>@_rows.Count</b><span>Căn còn nợ</span></div>
-    <div class="stat stat-error"><b>@_rows.Count(r => r.OldestDue < Fmt.Today.AddDays(-30))</b><span>Nợ quá hạn trên 30 ngày</span></div>
+    <div class="stat stat-error"><b>@Fmt.Money(_rows.Sum(r => r.Remaining))</b><span>@T("Tổng công nợ")</span></div>
+    <div class="stat stat-warning"><b>@_rows.Count</b><span>@T("Căn còn nợ")</span></div>
+    <div class="stat stat-error"><b>@_rows.Count(r => r.OldestDue < Fmt.Today.AddDays(-30))</b><span>@T("Nợ quá hạn trên 30 ngày")</span></div>
 </div>
 <MudPaper Outlined="true" Class="pa-3">
     <div class="toolbar">
-        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="Toà" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="@T("Toà")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
             @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }
         </MudSelect>
     </div>
-    <MudSimpleTable Dense="true" Hover="true" Class="clickable">
-        <thead><tr><th>Căn hộ</th><th>Toà</th><th class="num">Số hoá đơn</th><th class="num">Còn nợ</th><th>Hạn sớm nhất</th><th class="num">Quá hạn</th></tr></thead>
-        <tbody>
-        @foreach (var r in _rows)
-        {
-            var days = Fmt.Today.DayNumber - r.OldestDue.DayNumber;
-            <tr @onclick="@(() => Nav.NavigateTo($"/apartments/{r.ApartmentId}"))">
-                <td><b>@r.ApartmentCode</b></td><td>@r.BuildingName</td><td class="num">@r.InvoiceCount</td><td class="num"><b>@Fmt.Money(r.Remaining)</b></td>
-                <td>@Fmt.D(r.OldestDue)</td><td class="num @(days > 30 ? "text-error" : days > 0 ? "text-warning" : "")">@(days > 0 ? $"{days} ngày" : "—")</td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_rows.Count == 0) { <Empty Text="Không có công nợ." Icon="@Icons.Material.Outlined.Celebration" /> }
+    <AppGrid GridKey="debts" Items="_rows" EmptyText="@T("Không có công nợ.")" OnRowClick="@((DebtRow r) => Nav.NavigateTo($"/apartments/{r.ApartmentId}"))">
+        <Columns>
+            <GridCol Key="apartment" Title="@T("Căn hộ")" Required="true"><b>@context.ApartmentCode</b></GridCol>
+            <GridCol Key="building" Title="@T("Toà")">@context.BuildingName</GridCol>
+            <GridCol Key="count" Title="@T("Số hoá đơn")" Num="true">@context.InvoiceCount</GridCol>
+            <GridCol Key="remaining" Title="@T("Còn nợ")" Num="true"><b>@Fmt.Money(context.Remaining)</b></GridCol>
+            <GridCol Key="oldest" Title="@T("Hạn sớm nhất")">@Fmt.D(context.OldestDue)</GridCol>
+            <GridCol Key="overdue" Title="@T("Quá hạn")" Num="true">
+                @{ var days = Fmt.Today.DayNumber - context.OldestDue.DayNumber; }
+                <span class="@(days > 30 ? "text-error" : days > 0 ? "text-warning" : "")">@(days > 0 ? $"{days} ngày" : "—")</span>
+            </GridCol>
+        </Columns>
+    </AppGrid>
 </MudPaper>
 @code {
     private List<DebtRow> _rows = [];

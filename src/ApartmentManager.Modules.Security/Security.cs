@@ -1,3 +1,4 @@
+using ApartmentManager.Modules.Core.Application;
 using System.Security.Cryptography;
 using ApartmentManager.Modules.Core.Domain;
 using ApartmentManager.SharedKernel;
@@ -125,6 +126,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
             me.Require(Permissions.SecurityDesk);
             pid = me.RequireProject();
             if (!await db.Set<Apartment>().AnyAsync(a => a.Id == m.ApartmentId && a.ProjectId == pid, ct)) throw new ValidationException("Căn hộ không thuộc dự án.");
+            await db.EnsureApartmentAsync(me, m.ApartmentId, ct);
             walkIn = true;
         }
         var id = TextUtil.Trim(m.IdNumber);
@@ -153,7 +155,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         var pid = me.RequireProject();
         var c = (code ?? "").Trim().ToUpperInvariant();
         await using var db = dbf.Create();
-        return await Views(db, db.Set<Visit>().AsNoTracking().Where(v => v.ProjectId == pid && v.AccessCode == c)).FirstOrDefaultAsync(ct);
+        return await Views(db, db.Set<Visit>().AsNoTracking().Where(v => v.ProjectId == pid && v.AccessCode == c).InScope(db, me, v => v.ApartmentId)).FirstOrDefaultAsync(ct);
     }
 
     public async Task<PagedResult<VisitView>> VisitsAsync(DateOnly? date, VisitStatus? status, string? search, int page, int pageSize = 30, CancellationToken ct = default)
@@ -161,7 +163,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         me.Require(Permissions.SecurityDesk);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Visit>().AsNoTracking().Where(v => v.ProjectId == pid);
+        var q = db.Set<Visit>().AsNoTracking().Where(v => v.ProjectId == pid).InScope(db, me, v => v.ApartmentId);
         if (date is { } d) q = q.Where(v => v.VisitDate == d || (v.ValidUntil != null && v.VisitDate <= d && v.ValidUntil >= d) || (v.Status == VisitStatus.CheckedIn));
         if (status is { } s) q = q.Where(v => v.Status == s);
         if (!string.IsNullOrWhiteSpace(search))
@@ -179,6 +181,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         await using var db = dbf.Create();
         var v = await db.Set<Visit>().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("khách");
         if (v.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, v.ApartmentId, ct);
         var today = clock.Today;
         var multiDay = v.ValidUntil is not null;
         if (v.Status == VisitStatus.CheckedIn) throw new AppException("Khách đang ở trong toà.");
@@ -196,6 +199,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         await using var db = dbf.Create();
         var v = await db.Set<Visit>().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("khách");
         if (v.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, v.ApartmentId, ct);
         if (v.Status != VisitStatus.CheckedIn) throw new AppException("Khách chưa check-in.");
         v.Status = VisitStatus.CheckedOut; v.CheckOutAt = clock.UtcNow;
         await db.SaveChangesAsync(ct);
@@ -206,7 +210,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         await using var db = dbf.Create();
         var v = await db.Set<Visit>().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("khách");
         if (me.IsResident) { if (!(await residents.MyApartmentIdsAsync(ct)).Contains(v.ApartmentId)) throw new NotFoundException("khách"); }
-        else { me.Require(Permissions.SecurityDesk); if (v.ProjectId != me.RequireProject()) throw new ForbiddenException(); }
+        else { me.Require(Permissions.SecurityDesk); if (v.ProjectId != me.RequireProject()) throw new ForbiddenException(); await db.EnsureApartmentAsync(me, v.ApartmentId, ct); }
         if (v.Status != VisitStatus.Registered && !(v.Status == VisitStatus.CheckedOut && v.ValidUntil != null)) throw new AppException("Không huỷ được lượt khách này.");
         v.Status = VisitStatus.Cancelled;
         await db.SaveChangesAsync(ct);
@@ -231,6 +235,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var code = await db.Set<Apartment>().Where(a => a.Id == apartmentId && a.ProjectId == pid).Select(a => a.Code).FirstOrDefaultAsync(ct) ?? throw new ValidationException("Chọn căn hộ.");
+        await db.EnsureApartmentAsync(me, apartmentId, ct);
         var p = new Parcel
         {
             ProjectId = pid, ApartmentId = apartmentId, Carrier = TextUtil.Trim(carrier), TrackingNo = TextUtil.Trim(trackingNo), Description = TextUtil.Trim(description),
@@ -249,7 +254,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         me.Require(Permissions.SecurityDesk);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Parcel>().AsNoTracking().Where(p => p.ProjectId == pid);
+        var q = db.Set<Parcel>().AsNoTracking().Where(p => p.ProjectId == pid).InScope(db, me, p => p.ApartmentId);
         if (status is { } s) q = q.Where(p => p.Status == s);
         if (!string.IsNullOrWhiteSpace(search)) { var t = $"%{search.Trim()}%"; q = q.Where(p => EF.Functions.ILike(p.Apartment!.Code, t) || (p.TrackingNo != null && EF.Functions.ILike(p.TrackingNo, t))); }
         return await ParcelViews(q.OrderBy(p => p.Status).ThenByDescending(p => p.ReceivedAt)).ToPagedAsync(page, pageSize, ct);
@@ -262,6 +267,7 @@ public sealed class SecurityService(IAppDbFactory dbf, ICurrentUser me, IClock c
         await using var db = dbf.Create();
         var p = await db.Set<Parcel>().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("bưu phẩm");
         if (p.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, p.ApartmentId, ct);
         if (p.Status != ParcelStatus.Received) throw new AppException("Bưu phẩm đã được xử lý.");
         p.Status = returned ? ParcelStatus.Returned : ParcelStatus.PickedUp; p.PickedUpAt = clock.UtcNow; p.PickedUpBy = pickedUpBy.Trim();
         await db.SaveChangesAsync(ct);
@@ -292,15 +298,15 @@ internal sealed class ExpireVisitsJob(IAppDbFactory dbf, IClock clock) : ISchedu
     }
 }
 
-internal sealed class SecurityDashboard(IAppDbFactory dbf, IClock clock) : IDashboardContributor
+internal sealed class SecurityDashboard(IAppDbFactory dbf, IClock clock, ICurrentUser me) : IDashboardContributor
 {
     public async Task<IEnumerable<DashboardItem>> GetAsync(Guid projectId, CancellationToken ct)
     {
         var today = clock.Today;
         await using var db = dbf.Create();
-        var inside = await db.Set<Visit>().CountAsync(v => v.ProjectId == projectId && v.Status == VisitStatus.CheckedIn, ct);
-        var expected = await db.Set<Visit>().CountAsync(v => v.ProjectId == projectId && v.Status == VisitStatus.Registered && v.VisitDate <= today && (v.ValidUntil ?? v.VisitDate) >= today, ct);
-        var parcels = await db.Set<Parcel>().CountAsync(p => p.ProjectId == projectId && p.Status == ParcelStatus.Received, ct);
+        var inside = await db.Set<Visit>().InScope(db, me, v => v.ApartmentId).CountAsync(v => v.ProjectId == projectId && v.Status == VisitStatus.CheckedIn, ct);
+        var expected = await db.Set<Visit>().InScope(db, me, v => v.ApartmentId).CountAsync(v => v.ProjectId == projectId && v.Status == VisitStatus.Registered && v.VisitDate <= today && (v.ValidUntil ?? v.VisitDate) >= today, ct);
+        var parcels = await db.Set<Parcel>().InScope(db, me, p => p.ApartmentId).CountAsync(p => p.ProjectId == projectId && p.Status == ParcelStatus.Received, ct);
         return
         [
             new("security", "Khách đăng ký hôm nay", expected, "/security/visits"),

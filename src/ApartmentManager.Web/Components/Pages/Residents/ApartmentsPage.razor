@@ -1,64 +1,71 @@
 @page "/apartments"
 @inherits AppPage
 @inject ProjectService Svc
-<PageTitle2 Title="Căn hộ" Subtitle="Danh sách căn hộ của dự án: diện tích tính phí, trạng thái ở, ngày bàn giao" />
+@if (!Can(Permissions.ResidentView) && !Can(Permissions.ProjectManage)) { <AccessDenied /> return; }
+<PageTitle2 Title="@T("Căn hộ")" Subtitle="@T("Danh sách căn hộ của dự án: diện tích tính phí, trạng thái ở, ngày bàn giao")" />
 <MudPaper Outlined="true" Class="pa-3">
+    @if (Me.ProjectId is not null)
+    {
+    <AppGrid @ref="_grid" GridKey="apartments" ServerData="LoadPage" EmptyText="@T("Chưa có căn hộ. Vào Dự án & toà nhà để sinh căn hộ theo tầng.")"
+             OnRowClick="@((ApartmentItem a) => Nav.NavigateTo($"/apartments/{a.Id}"))">
+        <ToolBar>
     <div class="toolbar">
-        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Mã căn (VD A-12)" Adornment="Adornment.Start"
+        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Mã căn (VD A-12)")" Adornment="Adornment.Start"
                       AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
-        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; _page = 1; return Reload(); }" Label="Toà" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="@T("Toà")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
             @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }
         </MudSelect>
-        <MudSelect T="ApartmentStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+        <MudSelect T="ApartmentStatus?" Value="_status" ValueChanged="s => { _status = s; return Reload(); }" Label="@T("Trạng thái")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
             @foreach (var s in Enum.GetValues<ApartmentStatus>()) { <MudSelectItem T="ApartmentStatus?" Value="s">@ProjectService.StatusName(s)</MudSelectItem> }
         </MudSelect>
         <span class="flex-grow-1"></span>
-        @if (Can(Permissions.ProjectManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm căn hộ</MudButton> }
+        @if (Can(Permissions.ProjectManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("Thêm căn hộ")</MudButton> }
     </div>
-    <MudSimpleTable Dense="true" Hover="true" Class="clickable">
-        <thead><tr><th>Mã căn</th><th>Toà</th><th class="num">Tầng</th><th class="num">Diện tích</th><th>Loại</th><th>Trạng thái</th><th>Bàn giao</th><th>Ghi chú</th><th></th></tr></thead>
-        <tbody>
-        @foreach (var a in _data?.Items ?? [])
-        {
-            <tr @onclick="@(() => Nav.NavigateTo($"/apartments/{a.Id}"))">
-                <td><b>@a.Code</b></td><td>@a.BuildingName</td><td class="num">@a.Floor</td><td class="num">@a.Area.ToString("0.##") m²</td>
-                <td>@ProjectService.TypeName(a.Type)</td><td><StatusChip Value="L.Of(a.Status)" /></td><td>@Fmt.D(a.HandoverDate)</td><td class="muted">@a.Note</td>
-                <td @onclick:stopPropagation="true">@if (Can(Permissions.ProjectManage)) { <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(a)" /> }</td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_data is { Total: 0 }) { <Empty Text="Chưa có căn hộ. Vào Dự án & toà nhà để sinh căn hộ theo tầng." /> }
-    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+        </ToolBar>
+        <Columns>
+            <GridCol Key="code" Title="@T("Mã căn")" Required="true"><b>@context.Code</b></GridCol>
+            <GridCol Key="building" Title="@T("Toà")">@context.BuildingName</GridCol>
+            <GridCol Key="floor" Title="@T("Tầng")" Num="true">@context.Floor</GridCol>
+            <GridCol Key="area" Title="@T("Diện tích")" Num="true">@context.Area.ToString("0.##") m²</GridCol>
+            <GridCol Key="type" Title="@T("Loại")">@T(ProjectService.TypeName(context.Type))</GridCol>
+            <GridCol Key="status" Title="@T("Trạng thái")"><StatusChip Value="L.Of(context.Status)" /></GridCol>
+            <GridCol Key="handover" Title="@T("Bàn giao")">@Fmt.D(context.HandoverDate)</GridCol>
+            <GridCol Key="note" Title="@T("Ghi chú")" CellClass="muted">@context.Note</GridCol>
+            @if (Can(Permissions.ProjectManage))
+            {
+                <GridCol Key="actions" Title="@T("Thao tác")"><span @onclick:stopPropagation="true"><MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(context)" aria-label="@T("Sửa căn hộ")" /></span></GridCol>
+            }
+        </Columns>
+    </AppGrid>
+    }
 </MudPaper>
 
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
     <TitleContent>@(_isNew ? "Thêm căn hộ" : $"Căn hộ {_m.Code}")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="6"><MudTextField @bind-Value="_m.Code" Label="Mã căn" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudSelect T="Guid" @bind-Value="_m.BuildingId" Label="Toà" Variant="Variant.Outlined">
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Code" Label="@T("Mã căn")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSelect T="Guid" @bind-Value="_m.BuildingId" Label="@T("Toà")" Variant="Variant.Outlined">
                 @foreach (var b in _buildings) { <MudSelectItem Value="b.Id">@b.Name</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="4"><MudNumericField @bind-Value="_m.Floor" Label="Tầng" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="4"><MudNumericField @bind-Value="_m.Area" Label="Diện tích (m²)" Format="0.##" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="4"><MudSelect T="ApartmentType" @bind-Value="_m.Type" Label="Loại" Variant="Variant.Outlined">
+            <MudItem xs="4"><MudNumericField @bind-Value="_m.Floor" Label="@T("Tầng")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudNumericField @bind-Value="_m.Area" Label="@T("Diện tích (m²)")" Format="0.##" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudSelect T="ApartmentType" @bind-Value="_m.Type" Label="@T("Loại")" Variant="Variant.Outlined">
                 @foreach (var t in Enum.GetValues<ApartmentType>()) { <MudSelectItem Value="t">@ProjectService.TypeName(t)</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6"><MudSelect T="ApartmentStatus" @bind-Value="_m.Status" Label="Trạng thái" Variant="Variant.Outlined">
+            <MudItem xs="6"><MudSelect T="ApartmentStatus" @bind-Value="_m.Status" Label="@T("Trạng thái")" Variant="Variant.Outlined">
                 @foreach (var s in Enum.GetValues<ApartmentStatus>()) { <MudSelectItem Value="s">@ProjectService.StatusName(s)</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.HandoverDate)" DateChanged="d => _m.HandoverDate = Fmt.FromPicker(d)" Label="Ngày bàn giao" Variant="Variant.Outlined" Clearable="true" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_m.Note" Label="Ghi chú" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.HandoverDate)" DateChanged="d => _m.HandoverDate = Fmt.FromPicker(d)" Label="@T("Ngày bàn giao")" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_m.Note" Label="@T("Ghi chú")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">@T("Lưu")</MudButton></DialogActions>
 </MudDialog>
 
 @code {
-    private PagedResult<ApartmentItem>? _data;
+    private AppGrid<ApartmentItem>? _grid;
     private List<BuildingItem> _buildings = [];
     private string? _search;
     private Guid? _building;
     private ApartmentStatus? _status;
-    private int _page = 1;
     private Apartment _m = new();
     private bool _open, _isNew;
 
@@ -66,10 +73,10 @@
     {
         if (Me.ProjectId is null) return;
         _buildings = await Load(() => Svc.BuildingsAsync()) ?? [];
-        await Reload();
     }
 
-    private async Task Reload() => _data = await Load(() => Svc.ApartmentsAsync(_building, _status, _search, _page, 40));
+    private Task<PagedResult<ApartmentItem>?> LoadPage(int page, int size) => Load(() => Svc.ApartmentsAsync(_building, _status, _search, page, size));
+    private Task Reload(bool resetPage = true) => _grid?.ReloadAsync(resetPage) ?? Task.CompletedTask;
 
     private void Edit(ApartmentItem? a)
     {
@@ -79,5 +86,5 @@
         _open = true;
     }
 
-    private async Task Save() { if (await Run(() => Svc.SaveApartmentAsync(_m), "Đã lưu căn hộ")) { _open = false; await Reload(); } }
+    private async Task Save() { if (await Run(() => Svc.SaveApartmentAsync(_m), "Đã lưu căn hộ")) { _open = false; await Reload(false); } }
 }

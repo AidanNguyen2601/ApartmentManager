@@ -2,42 +2,87 @@
 @inherits AppPage
 @inject AuditQueryService Svc
 @if (Denied) { <AccessDenied /> return; }
-<PageTitle2 Title="Nhật ký hệ thống" Subtitle="Mọi thay đổi dữ liệu: ai, lúc nào, thay đổi gì" />
+<PageTitle2 Title="@T("Nhật ký thao tác")" Subtitle="@T("Ai đã đăng nhập, thêm, sửa, xoá dữ liệu gì và lúc nào")" />
 <MudPaper Outlined="true" Class="pa-3">
-    <div class="toolbar">
-        <MudSelect T="string" Value="_type" ValueChanged="t => { _type = t; _page = 1; return Reload(); }" Label="Loại dữ liệu" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var t in _types) { <MudSelectItem T="string" Value="t">@t</MudSelectItem> }
-        </MudSelect>
-        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Người thực hiện hoặc Id" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="400" Class="search" />
-        <MudDatePicker Date="_from" DateChanged="d => { _from = d; return Reload(); }" Label="Từ ngày" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Class="search" />
-        <MudDatePicker Date="_to" DateChanged="d => { _to = d; return Reload(); }" Label="Đến ngày" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Class="search" />
-    </div>
-    <MudSimpleTable Dense="true" Hover="true">
-        <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Đối tượng</th><th>Thay đổi</th></tr></thead>
-        <tbody>
-        @foreach (var a in _data?.Items ?? [])
-        {
-            <tr><td class="nowrap">@Fmt.DT(a.At)</td><td>@(a.UserName ?? "hệ thống")</td><td>@ActionText(a.Action)</td><td>@a.EntityType<br /><small class="muted">@a.EntityId</small></td>
-                <td><code class="json">@Short(a.Changes)</code></td></tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+    <AppGrid @ref="_grid" GridKey="audit" ServerData="LoadPage" EmptyText="@T("Không có dòng nhật ký phù hợp.")" OnRowClick="@((AuditEntry a) => _detail = a)">
+        <ToolBar>
+            <div class="toolbar">
+                <MudSelect T="string" Value="_action" ValueChanged="a => { _action = a; return Reload(); }" Label="@T("Thao tác")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                    <MudSelectItem T="string" Value="@("session")">@T("Đăng nhập / đăng xuất")</MudSelectItem>
+                    @foreach (var a in Actions) { <MudSelectItem T="string" Value="a">@AuditActions.Text(a)</MudSelectItem> }
+                </MudSelect>
+                <MudSelect T="string" Value="_type" ValueChanged="t => { _type = t; return Reload(); }" Label="@T("Loại dữ liệu")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                    @foreach (var t in _types) { <MudSelectItem T="string" Value="t">@T(AuditText.Entity(t))</MudSelectItem> }
+                </MudSelect>
+                <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Người thực hiện hoặc mã đối tượng")" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="400" Class="search" />
+                <MudDatePicker Date="_from" DateChanged="d => { _from = d; return Reload(); }" Label="@T("Từ ngày")" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Class="search" Clearable="true" />
+                <MudDatePicker Date="_to" DateChanged="d => { _to = d; return Reload(); }" Label="@T("Đến ngày")" Variant="Variant.Outlined" Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Class="search" Clearable="true" />
+            </div>
+        </ToolBar>
+        <Columns>
+            <GridCol Key="at" Title="@T("Thời gian")" CellClass="nowrap" Required="true">@Fmt.DT(context.At)</GridCol>
+            <GridCol Key="user" Title="@T("Người thực hiện")">@(context.UserName ?? "hệ thống")</GridCol>
+            <GridCol Key="action" Title="@T("Thao tác")"><StatusChip Text="@AuditActions.Text(context.Action)" Color="ActionColor(context.Action)" /></GridCol>
+            <GridCol Key="entity" Title="@T("Đối tượng")">@T(AuditText.Entity(context.EntityType))</GridCol>
+            <GridCol Key="changes" Title="@T("Nội dung")">
+                @{ var ch = AuditText.Parse(context.Changes, context.Action); }
+                <div class="audit-changes">
+                    @foreach (var c in ch.Take(3)) { <AuditChange C="c" /> }
+                    @if (ch.Count > 3) { <span class="muted">@T("+{0} thay đổi khác — bấm để xem", ch.Count - 3)</span> }
+                </div>
+            </GridCol>
+            <GridCol Key="id" Title="@T("Mã đối tượng")" DefaultHidden="true" CellClass="muted"><small>@context.EntityId</small></GridCol>
+        </Columns>
+    </AppGrid>
 </MudPaper>
+
+<MudDialog Visible="_detail is not null" VisibleChanged="v => { if (!v) _detail = null; }" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
+    <TitleContent>@(_detail is null ? "" : $"{T(AuditActions.Text(_detail.Action))} · {T(AuditText.Entity(_detail.EntityType))}")</TitleContent>
+    <DialogContent>
+        @if (_detail is not null)
+        {
+            <dl class="info mb-3">
+                <dt>@T("Thời gian")</dt><dd>@Fmt.DT(_detail.At)</dd>
+                <dt>@T("Người thực hiện")</dt><dd>@(_detail.UserName ?? "hệ thống")</dd>
+                <dt>@T("Mã đối tượng")</dt><dd><code>@_detail.EntityId</code></dd>
+            </dl>
+            <table class="am-table">
+                <thead><tr><th>@T("Trường")</th><th>@T("Giá trị cũ")</th><th>@T("Giá trị mới")</th></tr></thead>
+                <tbody>
+                @foreach (var c in AuditText.Parse(_detail.Changes, _detail.Action))
+                {
+                    <tr><td>@T(c.Field)</td><td class="muted">@T(c.From)</td><td>@T(c.To)</td></tr>
+                }
+                </tbody>
+            </table>
+        }
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _detail = null">@T("Đóng")</MudButton></DialogActions>
+</MudDialog>
+
 @code {
-    private PagedResult<AuditEntry>? _data;
+    private static readonly string[] Actions = [AuditActions.Added, AuditActions.Modified, AuditActions.Deleted, AuditActions.Login, AuditActions.LoginFailed, AuditActions.Logout];
+    private AppGrid<AuditEntry>? _grid;
     private List<string> _types = [];
-    private string? _type, _search;
+    private string? _type, _search, _action;
     private DateTime? _from, _to;
-    private int _page = 1;
+    private AuditEntry? _detail;
 
     protected override async Task OnInitializedAsync()
     {
         if (!Can(Permissions.AdminAudit)) { Denied = true; return; }
-        _types = await Svc.EntityTypesAsync();
-        await Reload();
+        _types = await Load(() => Svc.EntityTypesAsync()) ?? [];
     }
-    private async Task Reload() => _data = await Load(() => Svc.ListAsync(_type, _search, Fmt.FromPicker(_from), Fmt.FromPicker(_to), _page));
-    private static string ActionText(string a) => a switch { "Added" => "Thêm", "Modified" => "Sửa", "Deleted" => "Xoá", _ => a };
-    private static string Short(string? s) => s is null ? "" : s.Length > 300 ? s[..300] + "…" : s;
+
+    private Task<PagedResult<AuditEntry>?> LoadPage(int page, int size) =>
+        Load(() => Svc.ListAsync(_type, _search, Fmt.FromPicker(_from), Fmt.FromPicker(_to), page, size, _action));
+
+    private Task Reload() => _grid?.ReloadAsync() ?? Task.CompletedTask;
+
+    private static Color ActionColor(string a) => a switch
+    {
+        AuditActions.Added => Color.Success, AuditActions.Deleted => Color.Error, AuditActions.Modified => Color.Info,
+        AuditActions.LoginFailed => Color.Warning, _ => Color.Default
+    };
 }

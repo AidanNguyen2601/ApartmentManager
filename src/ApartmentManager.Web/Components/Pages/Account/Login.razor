@@ -2,30 +2,36 @@
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @layout LoginLayout
-<PageTitle>Đăng nhập · Quản lý chung cư</PageTitle>
+<PageTitle>@T("Đăng nhập") · @T("Quản lý chung cư")</PageTitle>
 <div class="login-wrap">
     <div class="login-side">
-        <div class="brand-big"><span class="brand-mark">C</span> Quản lý chung cư</div>
-        <p>Cổng làm việc của Ban quản lý: cư dân · phí & hoá đơn · phản ánh · tiện ích · an ninh · vận hành — cho nhiều dự án.</p>
+        <div class="brand-big"><span class="brand-mark">C</span> @T("Quản lý chung cư")</div>
+        <p>@T("Cổng làm việc của Ban quản lý: cư dân · phí & hoá đơn · phản ánh · tiện ích · an ninh · vận hành — cho nhiều dự án.")</p>
         <ul>
-            <li>Lập hoá đơn hằng tháng, cư dân trả bằng mã VietQR, kế toán xác nhận</li>
-            <li>Tiếp nhận phản ánh từ app, phân công kỹ thuật, theo dõi SLA</li>
-            <li>Khách ra vào bằng mã QR, bưu phẩm, thông báo tới từng toà</li>
+            <li>@T("Lập hoá đơn hằng tháng, cư dân trả bằng mã VietQR, kế toán xác nhận")</li>
+            <li>@T("Tiếp nhận phản ánh từ app, phân công kỹ thuật, theo dõi SLA")</li>
+            <li>@T("Khách ra vào bằng mã QR, bưu phẩm, thông báo tới từng toà")</li>
         </ul>
     </div>
     <form method="post" action="/account/login" class="login-card">
-        <h1>Đăng nhập</h1>
-        @if (!string.IsNullOrEmpty(Error)) { <div class="login-error">@Error</div> }
-        <label for="u">Tên đăng nhập</label>
+        <div class="login-lang">
+            <a href="@LangUrl("vi")" data-enhance-nav="false" class="@(IsEnglish ? "" : "active")">Tiếng Việt</a> · <a href="@LangUrl("en")" data-enhance-nav="false" class="@(IsEnglish ? "active" : "")">English</a>
+        </div>
+        <h1>@T("Đăng nhập")</h1>
+        @if (!string.IsNullOrEmpty(Error)) { <div class="login-error">@T(Error)</div> }
+        <label for="u">@T("Tên đăng nhập")</label>
         <input id="u" name="userName" autocomplete="username" required autofocus />
-        <label for="p">Mật khẩu</label>
+        <label for="p">@T("Mật khẩu")</label>
         <input id="p" name="password" type="password" autocomplete="current-password" required />
         <input type="hidden" name="returnUrl" value="@ReturnUrl" />
-        <button type="submit">Đăng nhập</button>
-        <p class="login-hint">Quên mật khẩu? Liên hệ quản trị hệ thống để được cấp lại.</p>
+        <button type="submit">@T("Đăng nhập")</button>
+        <p class="login-hint">@T("Quên mật khẩu? Liên hệ quản trị hệ thống để được cấp lại.")</p>
     </form>
 </div>
 @code {
     [SupplyParameterFromQuery] public string? Error { get; set; }
     [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    private string LangUrl(string lang) =>
+        $"/account/culture?lang={lang}&returnUrl={Uri.EscapeDataString("/login" + (string.IsNullOrEmpty(ReturnUrl) ? "" : "?ReturnUrl=" + Uri.EscapeDataString(ReturnUrl)))}";
 }

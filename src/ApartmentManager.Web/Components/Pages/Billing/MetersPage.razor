@@ -2,38 +2,32 @@
 @inherits AppPage
 @inject BillingService Svc
 @inject ProjectService Projects
-<PageTitle2 Title="Ghi chỉ số đồng hồ" Subtitle="Nhập chỉ số mới; chỉ số cũ lấy tự động từ kỳ trước. Lưu theo từng toà." />
+<PageTitle2 Title="@T("Ghi chỉ số đồng hồ")" Subtitle="@T("Nhập chỉ số mới; chỉ số cũ lấy tự động từ kỳ trước. Lưu theo từng toà.")" />
 <MudPaper Outlined="true" Class="pa-3">
     <div class="toolbar">
-        <MudDatePicker Date="_month" DateChanged="d => { _month = d ?? _month; return Reload(); }" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Label="Kỳ" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
-        <MudSelect T="MeterKind" Value="_kind" ValueChanged="k => { _kind = k; return Reload(); }" Label="Đồng hồ" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            <MudSelectItem Value="MeterKind.Water">Nước (m³)</MudSelectItem><MudSelectItem Value="MeterKind.Electricity">Điện (kWh)</MudSelectItem>
+        <MudDatePicker Date="_month" DateChanged="d => { _month = d ?? _month; return Reload(); }" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Label="@T("Kỳ")" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
+        <MudSelect T="MeterKind" Value="_kind" ValueChanged="k => { _kind = k; return Reload(); }" Label="@T("Đồng hồ")" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            <MudSelectItem Value="MeterKind.Water">@T("Nước (m³)")</MudSelectItem><MudSelectItem Value="MeterKind.Electricity">@T("Điện (kWh)")</MudSelectItem>
         </MudSelect>
-        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="Toà" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="@T("Toà")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
             @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }
         </MudSelect>
         <span class="flex-grow-1"></span>
         <span class="muted">Đã nhập @_rows.Count(r => r.Current is not null)/@_rows.Count căn</span>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="Busy" OnClick="Save">Lưu chỉ số</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="Busy" OnClick="Save">@T("Lưu chỉ số")</MudButton>
     </div>
-    <MudSimpleTable Dense="true" Hover="true">
-        <thead><tr><th>Căn hộ</th><th>Toà</th><th class="num">Chỉ số cũ</th><th class="num">Chỉ số mới</th><th class="num">Tiêu thụ</th><th>Thay đồng hồ</th><th>Ghi chú</th></tr></thead>
-        <tbody>
-        @foreach (var r in _rows)
-        {
-            var bad = r.Current is { } c && c < r.Previous && !r.Replaced;
-            <tr class="@(bad ? "highlight" : "")">
-                <td><b>@r.Code</b></td><td>@r.Building</td>
-                <td class="num" style="width:130px"><MudNumericField T="decimal" @bind-Value="r.Previous" Variant="Variant.Text" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" ReadOnly="!r.Replaced" /></td>
-                <td class="num" style="width:130px"><MudNumericField T="decimal?" @bind-Value="r.Current" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" Error="bad" /></td>
-                <td class="num">@(r.Current is { } cur ? Math.Max(0, cur - r.Previous).ToString("0.##") : "")</td>
-                <td><MudCheckBox T="bool" @bind-Value="r.Replaced" Dense="true" Size="Size.Small" /></td>
-                <td><MudTextField T="string" @bind-Value="r.Note" Variant="Variant.Text" Margin="Margin.Dense" /></td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_rows.Count == 0) { <Empty Text="Không có căn hộ cần ghi (chỉ căn đã bàn giao / có người ở)." /> }
+    <AppGrid GridKey="meters" Items="_rows" EmptyText="@T("Không có căn hộ cần ghi (chỉ căn đã bàn giao / có người ở).")"
+             RowClass="@(r => r.Current is { } c && c < r.Previous && !r.Replaced ? "highlight" : null)">
+        <Columns>
+            <GridCol Key="apartment" Title="@T("Căn hộ")" Required="true"><b>@context.Code</b></GridCol>
+            <GridCol Key="building" Title="@T("Toà")">@context.Building</GridCol>
+            <GridCol Key="previous" Title="@T("Chỉ số cũ")" Num="true" Width="130"><MudNumericField T="decimal" @bind-Value="context.Previous" Variant="Variant.Text" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" ReadOnly="!context.Replaced" /></GridCol>
+            <GridCol Key="current" Title="@T("Chỉ số mới")" Num="true" Width="130" Required="true"><MudNumericField T="decimal?" @bind-Value="context.Current" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" Error="@(context.Current is { } c && c < context.Previous && !context.Replaced)" /></GridCol>
+            <GridCol Key="usage" Title="@T("Tiêu thụ")" Num="true">@(context.Current is { } cur ? Math.Max(0, cur - context.Previous).ToString("0.##") : "")</GridCol>
+            <GridCol Key="replaced" Title="@T("Thay đồng hồ")"><MudCheckBox T="bool" @bind-Value="context.Replaced" Dense="true" Size="Size.Small" /></GridCol>
+            <GridCol Key="note" Title="@T("Ghi chú")"><MudTextField T="string" @bind-Value="context.Note" Variant="Variant.Text" Margin="Margin.Dense" /></GridCol>
+        </Columns>
+    </AppGrid>
 </MudPaper>
 @code {
     private sealed class Row
@@ -66,6 +60,6 @@
     {
         var n = 0;
         if (await Run(async () => n = await Svc.SaveReadingsAsync(PeriodValue, _kind, _rows.Select(r => new MeterRow(r.ApartmentId, r.Code, r.Building, r.Previous, r.Current, r.Replaced, r.Note)))))
-            Snackbar.Add($"Đã lưu {n} chỉ số.", Severity.Success);
+            Snackbar.Add(T("Đã lưu {0} chỉ số.", n), Severity.Success);
     }
 }

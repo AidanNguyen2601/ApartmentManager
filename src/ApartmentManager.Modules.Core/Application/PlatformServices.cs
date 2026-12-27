@@ -157,12 +157,16 @@ public sealed class AttachmentService(IAppDbFactory dbf, IFileStorage storage, I
 
 public sealed class AuditQueryService(IAppDbFactory dbf, ICurrentUser me)
 {
-    public async Task<PagedResult<AuditEntry>> ListAsync(string? entityType, string? search, DateOnly? from, DateOnly? to, int page, int pageSize = 50, CancellationToken ct = default)
+    /// <param name="action">Lọc theo thao tác (<see cref="AuditActions"/>); "session" = mọi thao tác đăng nhập / đăng xuất.</param>
+    public async Task<PagedResult<AuditEntry>> ListAsync(string? entityType, string? search, DateOnly? from, DateOnly? to, int page, int pageSize = 50,
+        string? action = null, CancellationToken ct = default)
     {
         me.Require(Permissions.AdminAudit);
         await using var db = dbf.Create();
         var q = db.Set<AuditEntry>().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(entityType)) q = q.Where(x => x.EntityType == entityType);
+        if (action == "session") q = q.Where(x => x.Action == AuditActions.Login || x.Action == AuditActions.LoginFailed || x.Action == AuditActions.Logout);
+        else if (!string.IsNullOrWhiteSpace(action)) q = q.Where(x => x.Action == action);
         if (!string.IsNullOrWhiteSpace(search)) q = q.Where(x => EF.Functions.ILike(x.UserName!, $"%{search}%") || x.EntityId == search.Trim());
         if (from is { } f) { var fu = f.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-7); q = q.Where(x => x.At >= fu); }
         if (to is { } t) { var tu = t.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-7); q = q.Where(x => x.At < tu); }

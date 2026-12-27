@@ -21,6 +21,7 @@ public static class CoreModel
             e.HasOne(x => x.Position).WithMany().HasForeignKey(x => x.PositionId).OnDelete(DeleteBehavior.SetNull);
             e.HasMany(x => x.Roles).WithOne().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Projects).WithOne().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Buildings).WithOne().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         mb.Entity<AppRole>(e =>
         {
@@ -28,6 +29,12 @@ public static class CoreModel
             e.HasIndex(x => x.Code).IsUnique();
             e.Property(x => x.Code).HasMaxLength(50);
             e.Property(x => x.Name).HasMaxLength(150);
+        });
+        mb.Entity<UserBuilding>(e =>
+        {
+            e.ToTable("user_buildings", "core");
+            e.HasKey(x => new { x.UserId, x.BuildingId });
+            e.HasOne(x => x.Building).WithMany().HasForeignKey(x => x.BuildingId).OnDelete(DeleteBehavior.Cascade);
         });
         mb.Entity<UserRole>(e =>
         {
@@ -61,6 +68,14 @@ public static class CoreModel
             e.HasIndex(x => x.At);
             e.HasIndex(x => new { x.EntityType, x.EntityId });
             e.Property(x => x.Changes).HasColumnType("jsonb");
+        });
+        mb.Entity<UserPreference>(e =>
+        {
+            e.ToTable("user_preferences", "core");
+            e.HasKey(x => new { x.UserId, x.Key });
+            e.Property(x => x.Key).HasMaxLength(100);
+            e.Property(x => x.Value).HasColumnType("jsonb");
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         mb.Entity<SystemSetting>(e =>
         {

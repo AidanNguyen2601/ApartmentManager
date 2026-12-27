@@ -34,7 +34,7 @@ public static class AccountEndpoints
     {
         // Form đăng nhập (trang /login render tĩnh, POST về đây)
         app.MapPost("/account/login", async ([FromForm] string userName, [FromForm] string password, [FromForm] string? returnUrl,
-            AuthService auth, HttpContext http) =>
+            AuthService auth, PreferenceService prefs, HttpContext http) =>
         {
             var back = string.IsNullOrEmpty(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") ? "/" : returnUrl;
             try
@@ -42,6 +42,17 @@ public static class AccountEndpoints
                 var u = await auth.LoginAsync(userName, password, Modules.Core.Domain.UserKind.Staff);
                 var identity = new ClaimsIdentity(Principals.ClaimsOf(u), CookieAuthenticationDefaults.AuthenticationScheme, ClaimTypes.Name, ClaimTypes.Role);
                 await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+                // Người dùng vừa chọn ngôn ngữ trên trình duyệt này (có cookie) → lựa chọn đó thắng và được lưu cho tài khoản.
+                // Không có cookie (máy mới) → giữ ngôn ngữ đã lưu; giao diện tự đồng bộ sau khi vào.
+                if (http.Request.Cookies.ContainsKey(Microsoft.AspNetCore.Localization.CookieRequestCultureProvider.DefaultCookieName))
+                {
+                    try
+                    {
+                        var ui = await prefs.GetForAsync<Components.Layout.UiSettings>(u.Id, Components.Layout.UserUi.Key) ?? new();
+                        if (ui.Language != Localization.L10n.Lang) { ui.Language = Localization.L10n.Lang; await prefs.SaveForAsync(u.Id, Components.Layout.UserUi.Key, ui); }
+                    }
+                    catch { /* không chặn đăng nhập */ }
+                }
                 return Results.Redirect(u.MustChangePassword ? "/profile?changePassword=1" : back);
             }
             catch (AppException ex)
@@ -63,16 +74,35 @@ public static class AccountEndpoints
             return Results.Redirect(back);
         }).RequireAuthorization();
 
-        app.MapPost("/account/logout", async (HttpContext http) =>
+        // Đổi ngôn ngữ giao diện: ghi cookie văn hoá + lưu vào cấu hình của người dùng, rồi tải lại trang
+        app.MapGet("/account/culture", async (string lang, string? returnUrl, HttpContext http, PreferenceService prefs, ICurrentUser me) =>
         {
+            var culture = lang == "en" ? Localization.L10n.English : Localization.L10n.Vietnamese;
+            http.Response.Cookies.Append(Microsoft.AspNetCore.Localization.CookieRequestCultureProvider.DefaultCookieName,
+                Microsoft.AspNetCore.Localization.CookieRequestCultureProvider.MakeCookieValue(new Microsoft.AspNetCore.Localization.RequestCulture(culture)),
+                new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, SameSite = SameSiteMode.Lax, HttpOnly = false });
+            if (me.UserId is not null)
+            {
+                try
+                {
+                    var ui = await prefs.GetAsync<Components.Layout.UiSettings>(Components.Layout.UserUi.Key) ?? new();
+                    ui.Language = lang == "en" ? "en" : "vi";
+                    await prefs.SaveAsync(Components.Layout.UserUi.Key, ui);
+                }
+                catch { /* cookie vẫn có hiệu lực */ }
+            }
+            var back = string.IsNullOrEmpty(returnUrl) || !returnUrl.StartsWith('/') || returnUrl.StartsWith("//") ? "/" : returnUrl;
+            return Results.Redirect(back);
+        }).AllowAnonymous();
+
+        static async Task<IResult> Logout(HttpContext http, AuthService auth, ICurrentUser me)
+        {
+            if (me.UserId is { } uid) await auth.LogoutAsync(uid, me.UserName);
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");
-        });
-        app.MapGet("/account/logout", async (HttpContext http) =>
-        {
-            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.Redirect("/login");
-        });
+        }
+        app.MapPost("/account/logout", Logout);
+        app.MapGet("/account/logout", Logout);
 
         // Tải file đính kèm (cookie hoặc JWT)
         app.MapGet("/files/{id:guid}", async (Guid id, AttachmentService files, bool? inline) =>

@@ -79,8 +79,12 @@ public class IntegrationTests(DbFixture fx)
         await fx.As(DemoResident);
         Assert.DoesNotContain(await fx.Get<BillingService>().MyInvoicesAsync(aptId), i => i.Id == inv.Id);
 
+        // Tách quyền: kế toán lập nháp nhưng không phát hành; Trưởng BQL phát hành
         await fx.As("ketoan");
+        await Assert.ThrowsAsync<ForbiddenException>(() => fx.Get<BillingService>().IssueAsync(period));
+        await fx.As("truongbql");
         Assert.True(await fx.Get<BillingService>().IssueAsync(period) > 0);
+        await fx.As("ketoan");
         await Assert.ThrowsAsync<AppException>(() => fx.Get<BillingService>().GenerateAsync(period)); // đã phát hành thì không lập lại
 
         await fx.As(DemoResident);
@@ -194,7 +198,10 @@ public class IntegrationTests(DbFixture fx)
         await fx.As("cskh");
         var svc = fx.Get<NoticeService>();
         var id = await svc.SaveAsync(new NoticeEdit(Guid.Empty, "Kiểm tra PCCC", "BQL kiểm tra bình chữa cháy từng tầng.", null, [], false, true, null));
-        Assert.True(await svc.PublishAsync(id) > 0);
+        // CSKH soạn, Trưởng BQL đăng (quyền notice.publish)
+        await Assert.ThrowsAsync<ForbiddenException>(() => svc.PublishAsync(id));
+        await fx.As("truongbql");
+        Assert.True(await fx.Get<NoticeService>().PublishAsync(id) > 0);
 
         await fx.As(DemoResident);
         var rs = fx.Get<NoticeService>();

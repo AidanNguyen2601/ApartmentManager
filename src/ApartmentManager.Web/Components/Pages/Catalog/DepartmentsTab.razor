@@ -1,44 +1,44 @@
 @inherits AppPage
 @inject CatalogService Catalog
 <div class="toolbar">
-    <MudText Class="muted flex-grow-1">Cơ cấu tổ chức dạng cây. Trưởng phòng là người duyệt bước "Trưởng phòng" trong quy trình phê duyệt.</MudText>
-    @if (Can(Permissions.ProjectManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm phòng ban</MudButton> }
+    <MudText Class="muted flex-grow-1">@T("Cơ cấu tổ chức dạng cây. Trưởng phòng là người duyệt bước \"Trưởng phòng\" trong quy trình phê duyệt.")</MudText>
+    @if (Can(Permissions.CatalogManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("Thêm phòng ban")</MudButton> }
 </div>
-<MudSimpleTable Dense="true" Hover="true">
-    <thead><tr><th>Mã</th><th>Tên phòng ban</th><th>Trưởng phòng</th><th>Điện thoại</th><th class="num">Nhân sự</th><th>Trạng thái</th><th></th></tr></thead>
-    <tbody>
-    @foreach (var d in _items)
-    {
-        <tr>
-            <td>@d.Code</td>
-            <td style="@($"padding-left:{12 + d.Level * 22}px")">@(d.Level > 0 ? "└ " : "")@d.Name</td>
-            <td>@d.HeadName</td><td>@d.Phone</td><td class="num">@d.MemberCount</td>
-            <td>@if (!d.IsActive) { <StatusChip Text="Ngừng" /> }</td>
-            <td class="nowrap">@if (Can(Permissions.ProjectManage)) {
-                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(d)" />
-                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => Delete(d)" /> }</td>
-        </tr>
-    }
-    </tbody>
-</MudSimpleTable>
+<AppGrid GridKey="departments" Items="_items" EmptyText="@T("Chưa có phòng ban.")">
+    <Columns>
+        <GridCol Key="code" Title="@T("Mã")">@context.Code</GridCol>
+        <GridCol Key="name" Title="@T("Tên phòng ban")" Required="true"><span style="@($"padding-left:{context.Level * 22}px")">@(context.Level > 0 ? "└ " : "")@context.Name</span></GridCol>
+        <GridCol Key="head" Title="@T("Trưởng phòng")">@context.HeadName</GridCol>
+        <GridCol Key="phone" Title="@T("Điện thoại")">@context.Phone</GridCol>
+        <GridCol Key="members" Title="@T("Nhân sự")" Num="true">@context.MemberCount</GridCol>
+        <GridCol Key="status" Title="@T("Trạng thái")">@if (!context.IsActive) { <StatusChip Text="@T("Ngừng")" /> }</GridCol>
+        @if (Can(Permissions.CatalogManage))
+        {
+            <GridCol Key="actions" Title="@T("Thao tác")" CellClass="nowrap">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(context)" aria-label="@T("Sửa")" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => Delete(context)" aria-label="@T("Xoá")" />
+            </GridCol>
+        }
+    </Columns>
+</AppGrid>
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
     <TitleContent>@(_m.Id == _newId ? "Thêm phòng ban" : "Sửa phòng ban")</TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudTextField @bind-Value="_m.Code" Label="Mã" Variant="Variant.Outlined" Required="true" />
-            <MudTextField @bind-Value="_m.Name" Label="Tên phòng ban" Variant="Variant.Outlined" Required="true" />
-            <MudSelect T="Guid?" @bind-Value="_m.ParentId" Label="Trực thuộc" Variant="Variant.Outlined" Clearable="true">
+            <MudTextField @bind-Value="_m.Code" Label="@T("Mã")" Variant="Variant.Outlined" Required="true" />
+            <MudTextField @bind-Value="_m.Name" Label="@T("Tên phòng ban")" Variant="Variant.Outlined" Required="true" />
+            <MudSelect T="Guid?" @bind-Value="_m.ParentId" Label="@T("Trực thuộc")" Variant="Variant.Outlined" Clearable="true">
                 @foreach (var d in _items.Where(x => x.Id != _m.Id)) { <MudSelectItem T="Guid?" Value="d.Id">@(new string('—', d.Level)) @d.Name</MudSelectItem> }
             </MudSelect>
-            <UserSelect Label="Trưởng phòng" @bind-Value="_m.HeadUserId" />
-            <MudTextField @bind-Value="_m.Phone" Label="Điện thoại" Variant="Variant.Outlined" />
-            <MudNumericField @bind-Value="_m.SortOrder" Label="Thứ tự" Variant="Variant.Outlined" />
-            <MudSwitch @bind-Value="_m.IsActive" Label="Đang hoạt động" Color="Color.Primary" />
+            <UserSelect Label="@T("Trưởng phòng")" @bind-Value="_m.HeadUserId" />
+            <MudTextField @bind-Value="_m.Phone" Label="@T("Điện thoại")" Variant="Variant.Outlined" />
+            <MudNumericField @bind-Value="_m.SortOrder" Label="@T("Thứ tự")" Variant="Variant.Outlined" />
+            <MudSwitch @bind-Value="_m.IsActive" Label="@T("Đang hoạt động")" Color="Color.Primary" />
         </MudStack>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => _open = false">Huỷ</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton>
+        <MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">@T("Lưu")</MudButton>
     </DialogActions>
 </MudDialog>
 @code {

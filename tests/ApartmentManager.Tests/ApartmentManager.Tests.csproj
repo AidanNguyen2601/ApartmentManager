@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ApartmentManager.Infrastructure\ApartmentManager.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\ApartmentManager.Web\ApartmentManager.Web.csproj" />
   </ItemGroup>
 </Project>

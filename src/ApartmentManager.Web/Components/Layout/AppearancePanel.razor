@@ -1,0 +1,77 @@
+@implements IDisposable
+@inject UserUi Look
+
+<div class="appearance" @onkeydown="OnKey" tabindex="-1">
+    <div class="appearance-head">
+        <MudText Typo="Typo.h6">@T("Tuỳ chỉnh giao diện")</MudText>
+        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="OnClose" aria-label="@T("Đóng")" />
+    </div>
+    <MudText Typo="Typo.caption" Class="muted">@T("Thay đổi áp dụng ngay và được lưu cho tài khoản của bạn.")</MudText>
+
+    <div class="appearance-label">@T("Ngôn ngữ")</div>
+    <div class="d-flex gap-2">
+        <MudButton Variant="@(IsEnglish ? Variant.Outlined : Variant.Filled)" Color="Color.Primary" Size="Size.Small" OnClick="@(() => Nav.NavigateTo(CultureUrl("vi"), forceLoad: true))">Tiếng Việt</MudButton>
+        <MudButton Variant="@(IsEnglish ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Size="Size.Small" OnClick="@(() => Nav.NavigateTo(CultureUrl("en"), forceLoad: true))">English</MudButton>
+    </div>
+
+    <div class="appearance-label">@T("Vị trí menu")</div>
+    <MudToggleGroup @key="S.Menu" T="MenuPosition" Value="S.Menu" ValueChanged="v => Look.UpdateAsync(s => s.Menu = v)" Size="Size.Small" Color="Color.Primary" FixedContent="true">
+        @foreach (var p in Enum.GetValues<MenuPosition>()) { <MudToggleItem Value="p" Text="@T(UiOptions.PositionName(p))" /> }
+    </MudToggleGroup>
+    @if (S.Menu is MenuPosition.Left or MenuPosition.Right)
+    {
+        <MudSwitch T="bool" Value="S.MenuMini" ValueChanged="v => Look.UpdateAsync(s => s.MenuMini = v)" Color="Color.Primary" Label="@T("Thu nhỏ menu (chỉ hiện biểu tượng)")" Class="mt-1" />
+    }
+
+    <div class="appearance-label">@T("Chế độ màu")</div>
+    <MudToggleGroup @key="S.Mode" T="ThemeMode" Value="S.Mode" ValueChanged="v => Look.UpdateAsync(s => s.Mode = v)" Size="Size.Small" Color="Color.Primary" FixedContent="true">
+        <MudToggleItem Value="ThemeMode.Light" Text="@T("Sáng")" />
+        <MudToggleItem Value="ThemeMode.Dark" Text="@T("Tối")" />
+        <MudToggleItem Value="ThemeMode.System" Text="@T("Theo máy")" />
+    </MudToggleGroup>
+
+    <div class="appearance-label">@T("Màu chủ đạo")</div>
+    <div class="swatches">
+        @foreach (var (hex, name) in UiOptions.Colors)
+        {
+            <button type="button" class="swatch @(string.Equals(S.Primary, hex, StringComparison.OrdinalIgnoreCase) ? "selected" : "")" style="background:@hex"
+                    title="@T(name)" aria-label="@T(name)" @onclick="() => Look.UpdateAsync(s => s.Primary = hex)"></button>
+        }
+    </div>
+    <MudColorPicker Value="@(new MudBlazor.Utilities.MudColor(S.Primary))" ValueChanged="c => Look.UpdateAsync(s => s.Primary = c.ToString(MudBlazor.Utilities.MudColorOutputFormats.Hex))"
+                    Label="@T("Màu khác")" ShowAlpha="false" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" />
+
+    <div class="appearance-label">@T("Phông chữ")</div>
+    <MudSelect T="string" Value="S.Font" ValueChanged="v => Look.UpdateAsync(s => s.Font = v)" Variant="Variant.Outlined" Margin="Margin.Dense">
+        @foreach (var f in UiOptions.Fonts) { <MudSelectItem T="string" Value="f.Key"><span style="font-family:@string.Join(',', f.Stack.Select(x => x.Contains(' ') ? $"'{x}'" : x))">@T(f.Name)</span></MudSelectItem> }
+    </MudSelect>
+
+    <div class="appearance-label">@T("Cỡ chữ")</div>
+    <MudToggleGroup @key="S.Size" T="FontScale" Value="S.Size" ValueChanged="v => Look.UpdateAsync(s => s.Size = v)" Size="Size.Small" Color="Color.Primary" FixedContent="true">
+        <MudToggleItem Value="FontScale.Small" Text="@T("Nhỏ")" />
+        <MudToggleItem Value="FontScale.Normal" Text="@T("Vừa")" />
+        <MudToggleItem Value="FontScale.Large" Text="@T("Lớn")" />
+    </MudToggleGroup>
+
+    <div class="appearance-label">@T("Phím tắt")</div>
+    <dl class="info shortcuts">
+        <dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></dt><dd>@T("Thu nhỏ / mở rộng menu")</dd>
+        <dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></dt><dd>@T("Mở rộng tất cả nhóm menu")</dd>
+        <dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></dt><dd>@T("Thu gọn tất cả nhóm menu")</dd>
+        <dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></dt><dd>@T("Đổi sáng / tối")</dd>
+    </dl>
+
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.RestartAlt" OnClick="Look.ResetAsync" Class="mt-4" FullWidth="true">@T("Khôi phục mặc định")</MudButton>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    private UiSettings S => Look.Settings;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    private string CultureUrl(string lang) => $"/account/culture?lang={lang}&returnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}";
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    protected override void OnInitialized() => Look.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Look.Changed -= Refresh;
+}

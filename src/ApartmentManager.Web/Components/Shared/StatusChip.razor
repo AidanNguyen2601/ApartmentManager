@@ -1,4 +1,4 @@
-<MudChip T="string" Size="Size.Small" Color="@(Value?.Item2 ?? Color)" Variant="Variant.Text" Class="status-chip">@(Value?.Item1 ?? Text)</MudChip>
+<MudChip T="string" Size="Size.Small" Color="@(Value?.Item2 ?? Color)" Variant="Variant.Text" Class="status-chip">@T(Value?.Item1 ?? Text)</MudChip>
 @code {
     [Parameter] public string Text { get; set; } = "";
     [Parameter] public Color Color { get; set; } = Color.Default;

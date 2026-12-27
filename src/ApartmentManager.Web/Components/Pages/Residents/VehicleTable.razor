@@ -1,78 +1,82 @@
 @inherits AppPage
 @inject ResidentService Svc
 @inject ProjectService Projects
-<div class="toolbar">
-    @if (ApartmentId is null)
-    {
-        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Biển số, số thẻ, mã căn" Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
-        <MudSelect T="VehicleType?" Value="_type" ValueChanged="t => { _type = t; _page = 1; return Reload(); }" Label="Loại xe" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var t in Enum.GetValues<VehicleType>()) { <MudSelectItem T="VehicleType?" Value="t">@ResidentService.VehicleName(t)</MudSelectItem> }
-        </MudSelect>
-        <MudSelect T="VehicleStatus?" Value="_status" ValueChanged="t => { _status = t; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var t in Enum.GetValues<VehicleStatus>()) { <MudSelectItem T="VehicleStatus?" Value="t">@L.Of(t).Item1</MudSelectItem> }
-        </MudSelect>
-    }
-    <span class="flex-grow-1"></span>
-    @if (Can(Permissions.VehicleManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Đăng ký xe</MudButton> }
-</div>
-<MudSimpleTable Dense="true" Hover="true">
-    <thead><tr>@if (ApartmentId is null) { <th>Căn hộ</th> }<th>Loại</th><th>Biển số</th><th>Hãng / màu</th><th>Số thẻ</th><th>Từ ngày</th><th>Trạng thái</th><th></th></tr></thead>
-    <tbody>
-    @foreach (var v in _data?.Items ?? [])
-    {
-        <tr class="@(v.Status == VehicleStatus.Cancelled ? "muted" : "")">
-            @if (ApartmentId is null) { <td><a href="@($"/apartments/{v.ApartmentId}")"><b>@v.ApartmentCode</b></a></td> }
-            <td>@ResidentService.VehicleName(v.Type)</td><td><b>@v.Plate</b></td><td>@v.Brand @v.Color</td><td>@v.CardNo</td><td>@Fmt.D(v.StartDate)</td>
-            <td><StatusChip Value="L.Of(v.Status)" /></td>
-            <td>@if (Can(Permissions.VehicleManage)) { <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(v)" /> }</td>
-        </tr>
-    }
-    </tbody>
-</MudSimpleTable>
-@if (_data is { Total: 0 }) { <Empty Text="Chưa có phương tiện." /> }
-@if (_data is not null && ApartmentId is null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+<AppGrid @ref="_grid" GridKey="@(ApartmentId is null ? "vehicles" : "apartment-vehicles")" ServerData="LoadPage" EmptyText="@T("Chưa có phương tiện.")"
+         RowClass="@(v => v.Status == VehicleStatus.Cancelled ? "muted" : null)">
+    <ToolBar>
+        <div class="toolbar">
+            @if (ApartmentId is null)
+            {
+                <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Biển số, số thẻ, mã căn")" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+                <MudSelect T="VehicleType?" Value="_type" ValueChanged="t => { _type = t; return Reload(); }" Label="@T("Loại xe")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                    @foreach (var t in Enum.GetValues<VehicleType>()) { <MudSelectItem T="VehicleType?" Value="t">@ResidentService.VehicleName(t)</MudSelectItem> }
+                </MudSelect>
+                <MudSelect T="VehicleStatus?" Value="_status" ValueChanged="t => { _status = t; return Reload(); }" Label="@T("Trạng thái")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                    @foreach (var t in Enum.GetValues<VehicleStatus>()) { <MudSelectItem T="VehicleStatus?" Value="t">@T(L.Of(t).Item1)</MudSelectItem> }
+                </MudSelect>
+            }
+            <span class="flex-grow-1"></span>
+            @if (Can(Permissions.VehicleManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("Đăng ký xe")</MudButton> }
+        </div>
+    </ToolBar>
+    <Columns>
+        @if (ApartmentId is null)
+        {
+            <GridCol Key="apartment" Title="@T("Căn hộ")"><a href="@($"/apartments/{context.ApartmentId}")"><b>@context.ApartmentCode</b></a></GridCol>
+        }
+        <GridCol Key="type" Title="@T("Loại")">@T(ResidentService.VehicleName(context.Type))</GridCol>
+        <GridCol Key="plate" Title="@T("Biển số")" Required="true"><b>@context.Plate</b></GridCol>
+        <GridCol Key="brand" Title="@T("Hãng / màu")">@context.Brand @context.Color</GridCol>
+        <GridCol Key="card" Title="@T("Số thẻ")">@context.CardNo</GridCol>
+        <GridCol Key="start" Title="@T("Từ ngày")">@Fmt.D(context.StartDate)</GridCol>
+        <GridCol Key="status" Title="@T("Trạng thái")"><StatusChip Value="L.Of(context.Status)" /></GridCol>
+        @if (Can(Permissions.VehicleManage))
+        {
+            <GridCol Key="actions" Title="@T("Thao tác")"><MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(context)" aria-label="@T("Sửa phương tiện")" /></GridCol>
+        }
+    </Columns>
+</AppGrid>
 
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent>Phương tiện</TitleContent>
+    <TitleContent>@T("Phương tiện")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
             @if (ApartmentId is null)
             {
                 <MudItem xs="12"><MudAutocomplete T="ApartmentItem" Value="_apt" ValueChanged="a => { _apt = a; _m.ApartmentId = a?.Id ?? Guid.Empty; }" SearchFunc="SearchApts"
-                                                  ToStringFunc="@(a => a?.Code ?? "")" Label="Căn hộ" Variant="Variant.Outlined" /></MudItem>
+                                                  ToStringFunc="@(a => a?.Code ?? "")" Label="@T("Căn hộ")" Variant="Variant.Outlined" /></MudItem>
             }
-            <MudItem xs="6"><MudSelect T="VehicleType" @bind-Value="_m.Type" Label="Loại xe" Variant="Variant.Outlined">
+            <MudItem xs="6"><MudSelect T="VehicleType" @bind-Value="_m.Type" Label="@T("Loại xe")" Variant="Variant.Outlined">
                 @foreach (var t in Enum.GetValues<VehicleType>()) { <MudSelectItem Value="t">@ResidentService.VehicleName(t)</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_m.Plate" Label="Biển số" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_m.Brand" Label="Hãng xe" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_m.Color" Label="Màu" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_m.CardNo" Label="Số thẻ xe" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudSelect T="VehicleStatus" @bind-Value="_m.Status" Label="Trạng thái" Variant="Variant.Outlined">
-                @foreach (var t in Enum.GetValues<VehicleStatus>()) { <MudSelectItem Value="t">@L.Of(t).Item1</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.StartDate)" DateChanged="d => _m.StartDate = Fmt.FromPicker(d) ?? Fmt.Today" Label="Bắt đầu gửi" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.EndDate)" DateChanged="d => _m.EndDate = Fmt.FromPicker(d)" Label="Kết thúc" Variant="Variant.Outlined" Clearable="true" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_m.Note" Label="Ghi chú" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Plate" Label="@T("Biển số")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Brand" Label="@T("Hãng xe")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Color" Label="@T("Màu")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.CardNo" Label="@T("Số thẻ xe")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSelect T="VehicleStatus" @bind-Value="_m.Status" Label="@T("Trạng thái")" Variant="Variant.Outlined">
+                @foreach (var t in Enum.GetValues<VehicleStatus>()) { <MudSelectItem Value="t">@T(L.Of(t).Item1)</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.StartDate)" DateChanged="d => _m.StartDate = Fmt.FromPicker(d) ?? Fmt.Today" Label="@T("Bắt đầu gửi")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.EndDate)" DateChanged="d => _m.EndDate = Fmt.FromPicker(d)" Label="@T("Kết thúc")" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_m.Note" Label="@T("Ghi chú")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
-        <MudText Typo="Typo.caption" Class="muted">Phí gửi xe tháng được tính tự động vào hoá đơn theo bảng giá khi xe ở trạng thái Đang gửi.</MudText>
+        <MudText Typo="Typo.caption" Class="muted">@T("Phí gửi xe tháng được tính tự động vào hoá đơn theo bảng giá khi xe ở trạng thái Đang gửi.")</MudText>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">@T("Lưu")</MudButton></DialogActions>
 </MudDialog>
 
 @code {
     [Parameter] public Guid? ApartmentId { get; set; }
-    private PagedResult<VehicleView>? _data;
+    private AppGrid<VehicleView>? _grid;
     private string? _search;
     private VehicleType? _type;
     private VehicleStatus? _status;
-    private int _page = 1;
     private Vehicle _m = new();
     private ApartmentItem? _apt;
     private List<ApartmentItem>? _apts;
     private bool _open;
 
-    protected override Task OnInitializedAsync() => Reload();
-    private async Task Reload() => _data = await Load(() => Svc.VehiclesAsync(_search, _type, _status, ApartmentId, _page, ApartmentId is null ? 40 : 100));
+    private Task<PagedResult<VehicleView>?> LoadPage(int page, int size) => Load(() => Svc.VehiclesAsync(_search, _type, _status, ApartmentId, page, size));
+    private Task Reload(bool resetPage = true) => _grid?.ReloadAsync(resetPage) ?? Task.CompletedTask;
 
     private async Task<IEnumerable<ApartmentItem>> SearchApts(string? q, CancellationToken ct)
     {
@@ -89,5 +93,5 @@
         _open = true;
     }
 
-    private async Task Save() { if (await Run(() => Svc.SaveVehicleAsync(_m), "Đã lưu phương tiện")) { _open = false; await Reload(); } }
+    private async Task Save() { if (await Run(() => Svc.SaveVehicleAsync(_m), "Đã lưu phương tiện")) { _open = false; await Reload(false); } }
 }

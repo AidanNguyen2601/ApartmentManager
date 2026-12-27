@@ -1,14 +1,14 @@
 @page "/notifications"
 @inherits AppPage
 @inject MyNotifications Notifications
-<PageTitle2 Title="Thông báo">
+<PageTitle2 Title="@T("Thông báo")">
     <Actions>
-        <MudSwitch T="bool" Value="_unreadOnly" ValueChanged="v => { _unreadOnly = v; _page = 1; return Reload(); }" Label="Chỉ chưa đọc" Color="Color.Primary" />
-        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DoneAll" OnClick="ReadAll">Đánh dấu tất cả đã đọc</MudButton>
+        <MudSwitch T="bool" Value="_unreadOnly" ValueChanged="v => { _unreadOnly = v; _page = 1; return Reload(); }" Label="@T("Chỉ chưa đọc")" Color="Color.Primary" />
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.DoneAll" OnClick="ReadAll">@T("Đánh dấu tất cả đã đọc")</MudButton>
     </Actions>
 </PageTitle2>
 <MudPaper Outlined="true">
-    @if (_data is { Items.Count: 0 }) { <Empty Text="Không có thông báo." /> }
+    @if (_data is { Items.Count: 0 }) { <Empty Text="@T("Không có thông báo.")" /> }
     @foreach (var n in _data?.Items ?? [])
     {
         <div class="row-link @(n.IsRead ? "" : "unread")" @onclick="() => Open(n)">

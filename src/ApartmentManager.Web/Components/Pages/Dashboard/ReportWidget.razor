@@ -1,0 +1,35 @@
+@inject ReportService Reports
+@* Widget báo cáo: biểu đồ gọn nếu báo cáo có biểu đồ, không thì 8 dòng đầu của bảng. *@
+@if (_error is not null) { <MudText Typo="Typo.caption" Class="muted">@T(_error)</MudText> }
+else if (_result is null) { <MudProgressLinear Indeterminate="true" /> }
+else if (_result.Rows.Count == 0) { <Empty Text="@T("Chưa có dữ liệu.")" /> }
+else if (Report.Chart != ChartKind.None)
+{
+    <ReportChart Result="_result" Kind="Report.Chart" Values="Report.ChartValues" Title="@Report.Name" Compact="true" />
+}
+else
+{
+    var cols = _result.Columns.Take(4).ToList();
+    <table class="am-table widget-table">
+        <thead><tr>@foreach (var c in cols) { <th class="@(ReportFormat.IsNumeric(c.Kind) ? "num" : "")">@T(c.Name)</th> }</tr></thead>
+        <tbody>
+        @foreach (var r in _result.Rows.Take(8))
+        {
+            <tr>@for (var i = 0; i < cols.Count; i++) { <td class="@(ReportFormat.IsNumeric(cols[i].Kind) ? "num" : "")">@ReportFormat.Display(r[i], cols[i].Kind)</td> }</tr>
+        }
+        </tbody>
+    </table>
+    @if (_result.Rows.Count > 8) { <MudText Typo="Typo.caption" Class="muted">+@(_result.Rows.Count - 8) dòng nữa</MudText> }
+}
+@code {
+    [Parameter, EditorRequired] public ReportInfo Report { get; set; } = default!;
+    private ReportResult? _result;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { _result = await Reports.RunAsync(Report.Code); _error = null; }
+        catch (AppException ex) { _error = ex.Message; }
+        catch (Exception) { _error = "Không tải được báo cáo."; }
+    }
+}

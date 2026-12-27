@@ -22,11 +22,15 @@ Mở http://localhost:8170. Lần đầu hệ thống tự tạo database và (n
 | Tài khoản | Vai trò | Dự án |
 |---|---|---|
 | `admin` | Quản trị hệ thống, mọi dự án | tất cả |
-| `truongbql` | Trưởng BQL | Sunrise Riverside, Green Park |
-| `ketoan` | Kế toán: bảng giá, lập hoá đơn, xác nhận chuyển khoản | cả hai |
-| `cskh` | CSKH / lễ tân: cư dân, phản ánh, tiện ích, thông báo | Sunrise Riverside |
-| `kythuat`, `kythuat2` | Kỹ thuật: xử lý phản ánh, bảo trì, ghi chỉ số | Sunrise Riverside |
+| `truongbql` | Trưởng BQL: điều hành, **phát hành hoá đơn, đăng thông báo** | Sunrise Riverside, Green Park |
+| `ketoan` | Kế toán: bảng giá, lập hoá đơn nháp, xác nhận chuyển khoản (không phát hành) | cả hai |
+| `thungan` | Thu ngân: vai trò Kế toán nhưng **bị chặn** lập hoá đơn & ghi chỉ số (quyền riêng) | Sunrise Riverside |
+| `cskh` | CSKH / lễ tân: cư dân, phản ánh, duyệt tiện ích, soạn thông báo | Sunrise Riverside |
+| `cskh2` | CSKH / lễ tân | Green Park |
+| `kythuat`, `kythuat2` / `kythuat3` | Kỹ thuật: xử lý phản ánh, bảo trì, ghi chỉ số | Sunrise Riverside / Green Park |
 | `baove` | Bảo vệ: khách ra vào, bưu phẩm | Sunrise Riverside |
+| `baove2` | Bảo vệ **chỉ trực Toà B** (vùng dữ liệu theo toà) | Sunrise Riverside |
+| `truongca` | Trưởng ca bảo vệ: vai trò Bảo vệ, **được cấp thêm** quyền xem cư dân | Sunrise Riverside |
 | `0901234567` | **Cư dân** (chỉ đăng nhập app), căn A-02.01 | Sunrise Riverside |
 
 > Tài khoản ngân hàng trong dữ liệu mẫu là **giả**. Vào *Dự án & toà nhà* khai báo tài khoản thu phí thật trước khi phát hành hoá đơn cho cư dân.
@@ -44,7 +48,17 @@ Mở http://localhost:8170. Lần đầu hệ thống tự tạo database và (n
 | Thông báo cư dân | Theo dự án hoặc từng toà, ghim, yêu cầu xác nhận đã đọc, thống kê tiếp cận |
 | An ninh | Cư dân đăng ký khách (mã 6 ký tự + QR), bảo vệ cho vào / check-out, khách vãng lai, bưu phẩm báo cư dân |
 | Vận hành | Hồ sơ thiết bị, kế hoạch bảo trì định kỳ, nhật ký, nhắc trước hạn |
-| Quản trị | Nhân viên, vai trò × quyền, phân công dự án, danh mục, nhật ký thay đổi (audit) |
+| Quản trị | Nhân viên, vai trò (nhóm quyền) + ma trận phân quyền, quyền riêng từng người (cấp thêm / chặn), vùng dữ liệu theo toà, phân công dự án, danh mục, nhật ký thao tác (đăng nhập, thêm/sửa/xoá) |
+| Báo cáo | 19 báo cáo chuẩn (doanh thu theo kỳ / loại phí, tuổi nợ, thu tiền theo ngày, tiêu thụ nước, lấp đầy, nhân khẩu, xe, phản ánh | Giao diện | Mỗi người tự chọn hiệu suất xử lý, tiện ích, khách, bưu phẩm, tiếp cận thông báo, chi phí | Giao diện | Mỗi người tự chọn lịch bảo trì) có biểu đồ, lọc theo ngày / kỳ, xuất CSV mở bằng Excel; báo cáo động: quản trị viên viết câu lệnh SELECT trên các view `report.*` |
+| Trợ giúp & song ngữ | Trang Trợ giúp: 10 kịch bản nghiệp vụ từ đầu đến cuối + hướng dẫn từng màn hình (nút ? cạnh tiêu đề mỗi trang). Giao diện Tiếng Việt / English (chọn trên thanh trên cùng, trang đăng nhập hoặc Tuỳ chỉnh giao diện; lưu theo tài khoản; mặc định tiếng Việt) |
+| Tổng quan | Trang chủ theo widget: mỗi người tự thêm / bỏ / kéo thả / đổi độ rộng; widget là chỉ số, việc cần xử lý, thu phí, lối tắt hoặc bất kỳ báo cáo nào được xem |
+| Giao diện | Mỗi người tự chọn vị trí menu (trái/phải/trên/dưới), màu chủ đạo, phông | Quản trị | Nhân viên, vai trò × quyền, phân công dự án, danh mục, nhật ký thay đổi (audit) | cỡ chữ, sáng/tối; lưới 20/50/100 dòng, ẩn/hiện, kéo thả, đổi độ rộng cột (lưu theo người) |
+
+**Phân quyền:** quyền hiệu lực = quyền các vai trò + quyền cấp thêm − quyền bị chặn. Nhân viên được phân công một số toà chỉ thấy và thao tác căn hộ, cư dân, xe, hoá đơn, phản ánh, khách, bưu phẩm, thiết bị của các toà đó (kiểm tra ở tầng service, không chỉ ẩn menu); thao tác toàn dự án như lập / phát hành kỳ phí chỉ dành cho người không bị giới hạn toà. Đổi vai trò / quyền / toà của một người thì người đó phải đăng nhập lại.
+
+**Báo cáo động an toàn:** câu lệnh chạy trên kết nối riêng bằng tài khoản PostgreSQL `rpt_<tên database>` chỉ được đọc các view schema `report` (đã lọc theo dự án / toà của người xem, không có mật khẩu hay CCCD), giao dịch chỉ đọc, tối đa 15 giây và 5.000 dòng, một câu SELECT. Mật khẩu tài khoản này ngẫu nhiên, đổi mỗi lần khởi động; tài khoản database của ứng dụng cần quyền CREATEROLE (Docker mặc định có), nếu không chức năng báo cáo tự tắt.
+
+**Dữ liệu mẫu** (`SEED_DEMO=true`): 2 dự án, 6 kỳ phí có công nợ nhiều độ tuổi, ~50 phản ánh có trao đổi, đặt tiện ích, khách ra vào Việc chạy nền: nhắc hoá đơn quá hạn bưu phẩm 30 ngày, thông báo có lượt đọc, thiết bị và nhật ký bảo trì 12 tháng. Phần bổ sung chạy một lần, kể cả trên database cũ.
 
 Việc chạy nền: nhắc hoá đơn quá hạn (mỗi tuần), nhắc phản ánh quá SLA, nhắc bảo trì đến hạn, hết hạn mã khách.
 
@@ -68,4 +82,4 @@ APARTMENT_TEST_DB="Host=localhost;Username=postgres;Password=postgres" dotnet te
 cd src/ApartmentManager.Web && dotnet run     # http://localhost:5080, cần PostgreSQL local
 ```
 
-Cấu trúc: `src/ApartmentManager.SharedKernel` (giao diện dùng chung) · `Modules.Core` (dự án, căn hộ, người dùng, quyền, thông báo, file) · `Modules.Residents | Billing | Helpdesk | Amenities | Notices | Security | Operations` · `Infrastructure` (DbContext, migration, dữ liệu mẫu, job) · `Web` (Blazor + API) · `tests` (25 test: VietQR/CRC, nước bậc thang, luồng hoá đơn → chuyển khoản → xác nhận, phân quyền dự án/cư dân, phản ánh, chống trùng giờ, khách, thông báo).
+Cấu trúc: `src/ApartmentManager.SharedKernel` (giao diện dùng chung) · `Modules.Core` (dự án, căn hộ, người dùng, quyền, thông báo, file) · `Modules.Residents | Billing | Helpdesk | Amenities | Notices | Security | Operations` · `Infrastructure` (DbContext, migration, dữ liệu mẫu, job) · `Web` (Blazor + API) · `Modules.Reports` (bộ máy báo cáo, view `report.*`, báo cáo chuẩn) · `tests` (51 test: VietQR/CRC, nước bậc thang, luồng hoá đơn → chuyển khoản → xác nhận, phân quyền dự án/cư dân, quyền riêng · `tests` (25 test: VietQR/CRC, nước bậc thang, luồng hoá đơn → chuyển khoản → xác nhận, phân quyền dự án/cư dân, phản ánh, chống trùng giờ, khách, thông báo). vùng dữ liệu theo toà, phản ánh, chống trùng giờ, khách, thông báo, dữ liệu mẫu, báo cáo & chặn câu lệnh vượt quyền, song ngữ đủ bản dịch, trợ giúp đủ mọi màn hình).

@@ -1,50 +1,46 @@
 @page "/billing"
 @inherits AppPage
 @inject BillingService Svc
-<PageTitle2 Title="Kỳ phí" Subtitle="Quy trình mỗi tháng: ghi chỉ số nước/điện → lập hoá đơn nháp → kiểm tra → phát hành cho cư dân → thu phí → khoá sổ" />
+<PageTitle2 Title="@T("Kỳ phí")" Subtitle="@T("Quy trình mỗi tháng: ghi chỉ số nước/điện → lập hoá đơn nháp → kiểm tra → phát hành cho cư dân → thu phí → khoá sổ")" />
 <MudPaper Outlined="true" Class="pa-3">
-    <MudSimpleTable Dense="true" Hover="true">
-        <thead><tr><th>Kỳ</th><th>Trạng thái</th><th class="num">Chỉ số nước</th><th class="num">Hoá đơn</th><th class="num">Phải thu</th><th class="num">Đã thu</th><th>Tỷ lệ</th><th>Phát hành</th><th></th></tr></thead>
-        <tbody>
-        @foreach (var p in _periods)
-        {
-            <tr>
-                <td><b>@L.Period(p.Period)</b></td><td><StatusChip Value="L.Of(p.Status)" /></td>
-                <td class="num">@p.WaterRead / @p.ApartmentsBillable</td>
-                <td class="num"><a href="@($"/billing/invoices?period={p.Period}")">@p.InvoiceCount</a></td>
-                <td class="num">@Fmt.Money(p.Total)</td><td class="num">@Fmt.Money(p.Paid)</td>
-                <td style="min-width:120px">@if (p.Total > 0) { <MudProgressLinear Color="Color.Success" Value="@((double)(p.Paid / p.Total * 100))" Rounded="true" /> <small>@((p.Paid / p.Total * 100).ToString("0"))%</small> }</td>
-                <td>@Fmt.DT(p.IssuedAt)</td>
-                <td class="nowrap">
-                    @if (Can(Permissions.BillingManage))
+    <AppGrid GridKey="periods" Items="_periods" EmptyText="@T("Chưa có kỳ phí.")">
+        <Columns>
+            <GridCol Key="period" Title="@T("Kỳ")" Required="true"><b>@L.Period(context.Period)</b></GridCol>
+            <GridCol Key="status" Title="@T("Trạng thái")"><StatusChip Value="L.Of(context.Status)" /></GridCol>
+            <GridCol Key="water" Title="@T("Chỉ số nước")" Num="true">@context.WaterRead / @context.ApartmentsBillable</GridCol>
+            <GridCol Key="invoices" Title="@T("Hoá đơn")" Num="true"><a href="@($"/billing/invoices?period={context.Period}")">@context.InvoiceCount</a></GridCol>
+            <GridCol Key="total" Title="@T("Phải thu")" Num="true">@Fmt.Money(context.Total)</GridCol>
+            <GridCol Key="paid" Title="@T("Đã thu")" Num="true">@Fmt.Money(context.Paid)</GridCol>
+            <GridCol Key="rate" Title="@T("Tỷ lệ")" Width="140">@if (context.Total > 0) { <MudProgressLinear Color="Color.Success" Value="@((double)(context.Paid / context.Total * 100))" Rounded="true" /> <small>@((context.Paid / context.Total * 100).ToString("0"))%</small> }</GridCol>
+            <GridCol Key="issued" Title="@T("Phát hành")">@Fmt.DT(context.IssuedAt)</GridCol>
+            @if (Can(Permissions.BillingManage) || Can(Permissions.BillingIssue))
+            {
+                <GridCol Key="actions" Title="@T("Thao tác")" CellClass="nowrap">
+                    @if (context.Status == PeriodStatus.Draft)
                     {
-                        @if (p.Status == PeriodStatus.Draft)
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Calculate" Disabled="Busy" OnClick="() => Generate(p)">@(p.InvoiceCount > 0 ? "Lập lại" : "Lập hoá đơn")</MudButton>
-                            @if (p.InvoiceCount > 0) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send" Class="ml-1" Disabled="Busy" OnClick="() => Issue(p)">Phát hành</MudButton> }
-                        }
-                        else if (p.Status == PeriodStatus.Issued)
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Lock" Disabled="Busy" OnClick="() => Close(p)">Khoá sổ</MudButton>
-                        }
+                        @if (Can(Permissions.BillingManage)) { <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Calculate" Disabled="Busy" OnClick="() => Generate(context)">@(context.InvoiceCount > 0 ? T("Lập lại") : T("Lập hoá đơn"))</MudButton> }
+                        @if (context.InvoiceCount > 0 && Can(Permissions.BillingIssue)) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send" Class="ml-1" Disabled="Busy" OnClick="() => Issue(context)">@T("Phát hành")</MudButton> }
                     }
-                </td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
+                    else if (context.Status == PeriodStatus.Issued && Can(Permissions.BillingIssue))
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Lock" Disabled="Busy" OnClick="() => Close(context)">@T("Khoá sổ")</MudButton>
+                    }
+                </GridCol>
+            }
+        </Columns>
+    </AppGrid>
     <div class="toolbar mt-3">
-        <MudText Typo="Typo.body2" Class="muted">Lập kỳ khác:</MudText>
-        <MudDatePicker Date="_other" DateChanged="d => _other = d" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Label="Tháng" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
-        <MudButton Variant="Variant.Outlined" Disabled="_other is null || Busy" OnClick="GenerateOther">Lập hoá đơn kỳ này</MudButton>
+        <MudText Typo="Typo.body2" Class="muted">@T("Lập kỳ khác:")</MudText>
+        <MudDatePicker Date="_other" DateChanged="d => _other = d" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Label="@T("Tháng")" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
+        <MudButton Variant="Variant.Outlined" Disabled="_other is null || Busy" OnClick="GenerateOther">@T("Lập hoá đơn kỳ này")</MudButton>
     </div>
 </MudPaper>
 @if (_result is not null)
 {
     <MudAlert Severity="@(_result.Warnings.Count > 0 ? Severity.Warning : Severity.Success)" Class="mt-3" ShowCloseIcon="true" CloseIconClicked="() => _result = null">
-        Đã lập @_result.Invoices hoá đơn nháp, tổng @Fmt.Money(_result.Total)@(_result.Skipped > 0 ? $"; {_result.Skipped} căn không phát sinh phí" : "").
+        @T("Đã lập {0} hoá đơn nháp, tổng {1}", _result.Invoices, Fmt.Money(_result.Total))@(_result.Skipped > 0 ? "; " + T("{0} căn không phát sinh phí", _result.Skipped) : "").
         @foreach (var w in _result.Warnings) { <div>• @w</div> }
-        <div>Kiểm tra ở trang Hoá đơn rồi bấm Phát hành để cư dân nhận thông báo.</div>
+        <div>@T("Kiểm tra ở trang Hoá đơn rồi bấm Phát hành để cư dân nhận thông báo.")</div>
     </MudAlert>
 }
 @code {

@@ -22,6 +22,7 @@ public static class ClaimNames
     public const string Kind = "kind";            // staff | resident
     public const string Project = "proj";         // dự án đang làm việc (nhân viên)
     public const string Projects = "projects";    // các dự án được phân công
+    public const string Building = "bld";         // toà được phân công trong dự án hiện tại (không có = mọi toà)
 }
 
 public static class Principals
@@ -47,7 +48,11 @@ public static class Principals
         {
             claims.AddRange(u.ProjectIds.Select(p => new Claim(ClaimNames.Projects, p.ToString())));
             var current = project is { } x && u.ProjectIds.Contains(x) ? x : DefaultProject(u);
-            if (current is { } c) claims.Add(new(ClaimNames.Project, c.ToString()));
+            if (current is { } c)
+            {
+                claims.Add(new(ClaimNames.Project, c.ToString()));
+                claims.AddRange((u.BuildingScope(c) ?? []).Select(b => new Claim(ClaimNames.Building, b.ToString())));
+            }
         }
         return claims;
     }
@@ -62,7 +67,10 @@ public sealed class CurrentUser(IHttpContextAccessor http) : ICurrentUser
     private ClaimsPrincipal? _circuitPrincipal;
     private HashSet<string>? _perms;
 
-    public void SetPrincipal(ClaimsPrincipal principal) { _circuitPrincipal = principal; _perms = null; }
+    private Guid[]? _buildings;
+    private bool _buildingsRead;
+
+    public void SetPrincipal(ClaimsPrincipal principal) { _circuitPrincipal = principal; _perms = null; _buildingsRead = false; }
 
     private ClaimsPrincipal? P => _circuitPrincipal ?? http.HttpContext?.User;
 
@@ -75,6 +83,17 @@ public sealed class CurrentUser(IHttpContextAccessor http) : ICurrentUser
     public bool HasPermission(string permission) => IsAuthenticated && Permissions.Contains(permission);
     public bool IsResident => IsAuthenticated && P?.FindFirst(ClaimNames.Kind)?.Value == "resident";
     public Guid? ProjectId => !IsResident && Guid.TryParse(P?.FindFirst(ClaimNames.Project)?.Value, out var g) ? g : null;
+    public IReadOnlyList<Guid>? BuildingScope
+    {
+        get
+        {
+            if (_buildingsRead) return _buildings;
+            var list = IsResident ? [] : P?.FindAll(ClaimNames.Building).Select(c => Guid.TryParse(c.Value, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToArray() ?? [];
+            _buildings = list.Length == 0 ? null : list;
+            _buildingsRead = true;
+            return _buildings;
+        }
+    }
     public bool CanAccessProject(Guid projectId) =>
         IsAuthenticated && !IsResident && (P?.FindAll(ClaimNames.Projects).Any(c => c.Value == projectId.ToString()) == true);
 }

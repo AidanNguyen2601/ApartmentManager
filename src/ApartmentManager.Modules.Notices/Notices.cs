@@ -111,7 +111,7 @@ public sealed class NoticeService(IAppDbFactory dbf, ICurrentUser me, IClock clo
     /// <summary>Đăng thông báo: cư dân thấy trên app và nhận thông báo đẩy.</summary>
     public async Task<int> PublishAsync(Guid id, CancellationToken ct = default)
     {
-        me.Require(Permissions.NoticeManage);
+        me.Require(Permissions.NoticePublish);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var n = await db.Set<Notice>().FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == pid, ct) ?? throw new NotFoundException("thông báo");
@@ -127,7 +127,7 @@ public sealed class NoticeService(IAppDbFactory dbf, ICurrentUser me, IClock clo
 
     public async Task ArchiveAsync(Guid id, CancellationToken ct = default)
     {
-        me.Require(Permissions.NoticeManage);
+        me.Require(Permissions.NoticePublish);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var n = await db.Set<Notice>().FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == pid, ct) ?? throw new NotFoundException("thông báo");

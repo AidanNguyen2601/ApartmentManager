@@ -1,10 +1,10 @@
 @page "/profile"
 @inherits AppPage
 @inject AuthService Auth
-<PageTitle2 Title="Hồ sơ cá nhân" />
+<PageTitle2 Title="@T("Hồ sơ cá nhân")" />
 @if (ChangePassword == 1)
 {
-    <MudAlert Severity="Severity.Warning" Class="mb-3">Bạn cần đổi mật khẩu trước khi sử dụng hệ thống.</MudAlert>
+    <MudAlert Severity="Severity.Warning" Class="mb-3">@T("Bạn cần đổi mật khẩu trước khi sử dụng hệ thống.")</MudAlert>
 }
 <MudGrid>
     <MudItem xs="12" md="6">
@@ -14,11 +14,11 @@
                 <MudText Typo="Typo.h6">@_me.FullName</MudText>
                 <MudText Class="muted">@_me.UserName · @_me.Email</MudText>
                 <MudText Class="mt-2">@_me.PositionName — @_me.DepartmentName</MudText>
-                <MudText Typo="Typo.subtitle2" Class="mt-4">Quyền của bạn</MudText>
+                <MudText Typo="Typo.subtitle2" Class="mt-4">@T("Quyền của bạn")</MudText>
                 <div class="chips">
                     @foreach (var p in Permissions.All.Where(p => _me.Permissions.Contains(p.Code)))
                     {
-                        <MudChip T="string" Size="Size.Small">@p.Group: @p.Name</MudChip>
+                        <MudChip T="string" Size="Size.Small">@T(p.Group): @T(p.Name)</MudChip>
                     }
                 </div>
             }
@@ -26,11 +26,11 @@
     </MudItem>
     <MudItem xs="12" md="6">
         <MudPaper Class="pa-4" Outlined="true">
-            <MudText Typo="Typo.h6" Class="mb-2">Đổi mật khẩu</MudText>
-            <MudTextField @bind-Value="_current" Label="Mật khẩu hiện tại" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-2" />
-            <MudTextField @bind-Value="_new" Label="Mật khẩu mới" InputType="InputType.Password" Variant="Variant.Outlined" HelperText="Tối thiểu 8 ký tự, có chữ và số" Class="mb-2" />
-            <MudTextField @bind-Value="_confirm" Label="Nhập lại mật khẩu mới" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-3" />
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy" OnClick="Save">Đổi mật khẩu</MudButton>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Đổi mật khẩu")</MudText>
+            <MudTextField @bind-Value="_current" Label="@T("Mật khẩu hiện tại")" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-2" />
+            <MudTextField @bind-Value="_new" Label="@T("Mật khẩu mới")" InputType="InputType.Password" Variant="Variant.Outlined" HelperText="@T("Tối thiểu 8 ký tự, có chữ và số")" Class="mb-2" />
+            <MudTextField @bind-Value="_confirm" Label="@T("Nhập lại mật khẩu mới")" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-3" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy" OnClick="Save">@T("Đổi mật khẩu")</MudButton>
         </MudPaper>
     </MudItem>
 </MudGrid>
@@ -43,7 +43,7 @@
 
     private async Task Save()
     {
-        if (_new != _confirm) { Snackbar.Add("Mật khẩu nhập lại không khớp.", Severity.Warning); return; }
+        if (_new != _confirm) { Snackbar.Add(T("Mật khẩu nhập lại không khớp."), Severity.Warning); return; }
         if (await Run(() => Auth.ChangePasswordAsync(Me.RequireUserId(), _current ?? "", _new ?? ""), "Đã đổi mật khẩu. Vui lòng đăng nhập lại."))
             Nav.NavigateTo("/account/logout", forceLoad: true);
     }

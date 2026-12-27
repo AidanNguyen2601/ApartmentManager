@@ -1,0 +1,54 @@
+@page "/help"
+@using ApartmentManager.Web.Help
+@inherits AppPage
+@inject IJSRuntime JS
+<PageTitle2 Title="Trợ giúp" Subtitle="Kịch bản nghiệp vụ và hướng dẫn sử dụng từng màn hình" />
+<div class="help">
+    <nav class="help-toc" aria-label="@T("Mục lục")">
+        <MudTextField T="string" @bind-Value="_q" Immediate="true" Placeholder="@T("Tìm trong hướng dẫn")" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" />
+        @foreach (var part in _parts)
+        {
+            var items = part.Toc.Where(Match).ToList();
+            if (items.Count == 0) continue;
+            <div class="help-toc-part">@part.Title</div>
+            @foreach (var t in items)
+            {
+                <a href="@($"/help#{t.Id}")" class="@($"help-toc-item lvl{t.Level} {(t.Id == _current ? "active" : "")}")" @onclick="() => Go(t.Id)" @onclick:preventDefault="true">@t.Title</a>
+            }
+        }
+    </nav>
+    <article class="help-body md">
+        @foreach (var part in _parts)
+        {
+            <section class="help-part">@((MarkupString)part.Html)</section>
+        }
+    </article>
+</div>
+@code {
+    private IReadOnlyList<HelpPart> _parts = [];
+    private string? _q, _current;
+
+    protected override void OnInitialized()
+    {
+        _parts = HelpContent.Load(Lang);
+        var frag = new Uri(Nav.Uri).Fragment.TrimStart('#');
+        _current = string.IsNullOrEmpty(frag) ? null : frag;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _current is not null)
+        {
+            try { await JS.InvokeVoidAsync("am.scrollToId", _current); } catch (JSDisconnectedException) { }
+        }
+    }
+
+    private bool Match(HelpTocItem t) => string.IsNullOrWhiteSpace(_q) || TextUtil.Normalize(t.Title).Contains(TextUtil.Normalize(_q));
+
+    private async Task Go(string id)
+    {
+        _current = id;
+        try { await JS.InvokeVoidAsync("am.scrollToId", id); } catch (JSDisconnectedException) { }
+    }
+}

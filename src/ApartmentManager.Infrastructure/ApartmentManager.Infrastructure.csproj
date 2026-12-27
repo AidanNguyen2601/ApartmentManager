@@ -12,5 +12,6 @@
     <ProjectReference Include="..\ApartmentManager.Modules.Notices\ApartmentManager.Modules.Notices.csproj" />
     <ProjectReference Include="..\ApartmentManager.Modules.Security\ApartmentManager.Modules.Security.csproj" />
     <ProjectReference Include="..\ApartmentManager.Modules.Operations\ApartmentManager.Modules.Operations.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Reports\ApartmentManager.Modules.Reports.csproj" />
   </ItemGroup>
 </Project>

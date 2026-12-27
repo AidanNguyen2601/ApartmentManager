@@ -9,6 +9,7 @@
     <Project Path="src/ApartmentManager.Modules.Notices/ApartmentManager.Modules.Notices.csproj" />
     <Project Path="src/ApartmentManager.Modules.Security/ApartmentManager.Modules.Security.csproj" />
     <Project Path="src/ApartmentManager.Modules.Operations/ApartmentManager.Modules.Operations.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Reports/ApartmentManager.Modules.Reports.csproj" />
     <Project Path="src/ApartmentManager.Infrastructure/ApartmentManager.Infrastructure.csproj" />
     <Project Path="src/ApartmentManager.Web/ApartmentManager.Web.csproj" />
   </Folder>

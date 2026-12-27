@@ -160,6 +160,7 @@ public static class InfrastructureSetup
 
         s.AddCoreModule().AddResidentsModule().AddBillingModule().AddHelpdeskModule()
          .AddAmenitiesModule().AddNoticesModule().AddSecurityModule().AddOperationsModule();
+        ApartmentManager.Modules.Reports.ReportsModuleRegistration.AddReportsModule(s);
 
         if (runJobs) s.AddHostedService<JobRunner>();
         return s;

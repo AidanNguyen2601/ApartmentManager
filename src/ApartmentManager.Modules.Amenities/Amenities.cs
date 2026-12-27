@@ -1,3 +1,4 @@
+using ApartmentManager.Modules.Core.Application;
 using ApartmentManager.Modules.Core.Domain;
 using ApartmentManager.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -177,6 +178,7 @@ public sealed class AmenityService(IAppDbFactory dbf, ICurrentUser me, IClock cl
             me.Require(Permissions.AmenityManage);
             pid = me.RequireProject();
             if (!await db.Set<Apartment>().AnyAsync(x => x.Id == m.ApartmentId && x.ProjectId == pid, ct)) throw new ValidationException("Căn hộ không thuộc dự án.");
+            await db.EnsureApartmentAsync(me, m.ApartmentId, ct);
         }
         var a = await db.Set<Amenity>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == m.AmenityId && x.ProjectId == pid && x.IsActive, ct) ?? throw new NotFoundException("tiện ích");
         var start = VnTime.ToUtc(m.Date, m.Start);
@@ -226,7 +228,7 @@ public sealed class AmenityService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         me.Require(Permissions.AmenityManage);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Booking>().AsNoTracking().Where(b => b.ProjectId == pid);
+        var q = db.Set<Booking>().AsNoTracking().Where(b => b.ProjectId == pid).InScope(db, me, b => b.ApartmentId);
         if (amenityId is { } a) q = q.Where(b => b.AmenityId == a);
         if (status is { } s) q = q.Where(b => b.Status == s);
         if (from is { } f) { var fu = VnTime.ToUtc(f, TimeOnly.MinValue); q = q.Where(b => b.StartAt >= fu); }
@@ -249,11 +251,12 @@ public sealed class AmenityService(IAppDbFactory dbf, ICurrentUser me, IClock cl
 
     private async Task DecideAsync(Guid id, bool approve, string? reason, CancellationToken ct)
     {
-        me.Require(Permissions.AmenityManage);
+        me.Require(Permissions.AmenityApprove);
         if (!approve && string.IsNullOrWhiteSpace(reason)) throw new ValidationException("Nhập lý do từ chối.");
         await using var db = dbf.Create();
         var b = await db.Set<Booking>().Include(x => x.Amenity).FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("lượt đặt");
         if (b.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, b.ApartmentId, ct);
         if (b.Status != BookingStatus.Pending) throw new AppException("Lượt đặt đã được xử lý.");
         b.Status = approve ? BookingStatus.Approved : BookingStatus.Rejected;
         b.RejectReason = approve ? null : reason!.Trim();
@@ -275,8 +278,9 @@ public sealed class AmenityService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         }
         else
         {
-            me.Require(Permissions.AmenityManage);
+            me.Require(Permissions.AmenityApprove);
             if (b.ProjectId != me.RequireProject()) throw new ForbiddenException();
+            await db.EnsureApartmentAsync(me, b.ApartmentId, ct);
         }
         if (b.Status is not (BookingStatus.Pending or BookingStatus.Approved)) throw new AppException("Lượt đặt không còn hiệu lực.");
         b.Status = BookingStatus.Cancelled; b.RejectReason = TextUtil.Trim(reason);
@@ -301,12 +305,12 @@ internal sealed class AmenityCharges : IBillableSource
     }
 }
 
-internal sealed class AmenityDashboard(IAppDbFactory dbf) : IDashboardContributor
+internal sealed class AmenityDashboard(IAppDbFactory dbf, ICurrentUser me) : IDashboardContributor
 {
     public async Task<IEnumerable<DashboardItem>> GetAsync(Guid projectId, CancellationToken ct)
     {
         await using var db = dbf.Create();
-        var n = await db.Set<Booking>().CountAsync(b => b.ProjectId == projectId && b.Status == BookingStatus.Pending, ct);
+        var n = await db.Set<Booking>().InScope(db, me, b => b.ApartmentId).CountAsync(b => b.ProjectId == projectId && b.Status == BookingStatus.Pending, ct);
         return [new("amenity", "Đặt tiện ích chờ duyệt", n, "/amenities/bookings", n > 0 ? "warning" : "info")];
     }
 }

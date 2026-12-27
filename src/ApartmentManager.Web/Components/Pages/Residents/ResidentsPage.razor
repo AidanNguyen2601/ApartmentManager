@@ -1,31 +1,32 @@
 @page "/residents"
 @inherits AppPage
 @inject ResidentService Svc
-<PageTitle2 Title="Cư dân" Subtitle="Hồ sơ cư dân của dự án và tài khoản app Cư dân" />
+<PageTitle2 Title="@T("Cư dân")" Subtitle="@T("Hồ sơ cư dân của dự án và tài khoản app Cư dân")" />
 <MudPaper Outlined="true" Class="pa-3">
-    <div class="toolbar">
-        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Tên, số điện thoại, mã căn" Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search-wide" />
-    </div>
-    <MudSimpleTable Dense="true" Hover="true" Class="clickable">
-        <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Email</th><th>CCCD</th><th>Căn hộ</th><th>App cư dân</th></tr></thead>
-        <tbody>
-        @foreach (var r in _data?.Items ?? [])
-        {
-            <tr @onclick="@(() => Nav.NavigateTo($"/residents/{r.Id}"))">
-                <td><b>@r.FullName</b></td><td>@r.Phone</td><td>@r.Email</td><td class="muted">@r.IdMasked</td><td>@r.Apartments</td>
-                <td>@if (r.HasAppAccount) { <StatusChip Text="@(r.AppActive ? "Đang dùng" : "Đã khoá")" Color="@(r.AppActive ? Color.Success : Color.Error)" /> }</td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_data is { Total: 0 }) { <Empty Text="Không có cư dân phù hợp. Thêm nhân khẩu ở trang chi tiết căn hộ." /> }
-    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+    @if (Me.ProjectId is not null)
+    {
+        <AppGrid @ref="_grid" GridKey="residents" ServerData="LoadPage" EmptyText="@T("Không có cư dân phù hợp. Thêm nhân khẩu ở trang chi tiết căn hộ.")"
+                 OnRowClick="@((ResidentListItem r) => Nav.NavigateTo($"/residents/{r.Id}"))">
+            <ToolBar>
+                <div class="toolbar">
+                    <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Tên, số điện thoại, mã căn")" Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search-wide" />
+                </div>
+            </ToolBar>
+            <Columns>
+                <GridCol Key="name" Title="@T("Họ tên")" Required="true"><b>@context.FullName</b></GridCol>
+                <GridCol Key="phone" Title="@T("Điện thoại")">@context.Phone</GridCol>
+                <GridCol Key="email" Title="Email">@context.Email</GridCol>
+                <GridCol Key="id" Title="CCCD" CellClass="muted">@context.IdMasked</GridCol>
+                <GridCol Key="apartments" Title="@T("Căn hộ")">@context.Apartments</GridCol>
+                <GridCol Key="app" Title="@T("App cư dân")">@if (context.HasAppAccount) { <StatusChip Text="@(context.AppActive ? "Đang dùng" : "Đã khoá")" Color="@(context.AppActive ? Color.Success : Color.Error)" /> }</GridCol>
+            </Columns>
+        </AppGrid>
+    }
 </MudPaper>
 @code {
-    private PagedResult<ResidentListItem>? _data;
+    private AppGrid<ResidentListItem>? _grid;
     private string? _search;
-    private int _page = 1;
-    protected override Task OnInitializedAsync() => Me.ProjectId is null ? Task.CompletedTask : Reload();
-    private async Task Reload() => _data = await Load(() => Svc.ListAsync(_search, null, _page, 40));
+    private Task<PagedResult<ResidentListItem>?> LoadPage(int page, int size) => Load(() => Svc.ListAsync(_search, null, page, size));
+    private Task Reload() => _grid?.ReloadAsync() ?? Task.CompletedTask;
 }

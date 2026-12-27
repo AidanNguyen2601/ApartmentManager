@@ -1,5 +1,5 @@
 @inject UserAdminService Users
-<MudAutocomplete T="UserOption" Label="@Label" Value="_selected" ValueChanged="OnChanged" SearchFunc="Search" ToStringFunc="@(u => u?.ToString())"
+<MudAutocomplete T="UserOption" Label="@T(Label)" Value="_selected" ValueChanged="OnChanged" SearchFunc="Search" ToStringFunc="@(u => u?.ToString())"
                  Clearable="true" ResetValueOnEmptyText="true" Variant="Variant.Outlined" Dense="true" Required="Required" HelperText="@HelperText"
                  MaxItems="50" />
 @code {

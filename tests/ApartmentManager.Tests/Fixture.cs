@@ -24,6 +24,7 @@ public sealed class TestUser : ICurrentUser
     public Guid? ProjectId { get; set; }
     public bool IsResident { get; set; }
     public HashSet<Guid> Projects { get; set; } = [];
+    public IReadOnlyList<Guid>? BuildingScope { get; set; }
     public bool CanAccessProject(Guid projectId) => !IsResident && Projects.Contains(projectId);
 }
 
@@ -73,6 +74,7 @@ public sealed class DbFixture : IAsyncLifetime
         User.IsResident = s.Kind == UserKind.Resident;
         User.Projects = s.ProjectIds.ToHashSet();
         User.ProjectId = User.IsResident || projectCode is null ? null : await db.Set<Project>().Where(p => p.Code == projectCode).Select(p => p.Id).SingleAsync();
+        User.BuildingScope = User.ProjectId is { } pid ? s.BuildingScope(pid) : null;
         return id;
     }
 
@@ -91,6 +93,9 @@ public sealed class DbFixture : IAsyncLifetime
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS {_dbName} WITH (FORCE)", conn);
         await cmd.ExecuteNonQueryAsync();
+        // tài khoản báo cáo riêng của database thử nghiệm
+        await using var drop = new NpgsqlCommand($"DROP ROLE IF EXISTS rpt_{_dbName}", conn);
+        await drop.ExecuteNonQueryAsync();
     }
 }
 

@@ -4,11 +4,11 @@
 @inject IDirectory Directory
 @if (_d is null) { <MudProgressLinear Indeterminate /> return; }
 @{ var t = _d.Ticket; }
-<PageTitle2 Title="@t.Title" Crumb="@($"Phản ánh {t.Code}")" Subtitle="@($"{(_d.ApartmentCode is null ? "Khu vực chung" : $"Căn {_d.ApartmentCode}")} · {_d.CategoryName} · {TicketService.ChannelName(t.Channel)} · tiếp nhận {Fmt.DT(t.CreatedAt)}")">
+<PageTitle2 Title="@t.Title" Crumb="@T("Phản ánh {0}", t.Code)" Subtitle="@($"{(_d.ApartmentCode is null ? T("Khu vực chung") : T("Căn {0}", _d.ApartmentCode))} · {_d.CategoryName} · {T(TicketService.ChannelName(t.Channel))} · {T("tiếp nhận {0}", Fmt.DT(t.CreatedAt))}")">
     <Actions>
         <StatusChip Value="L.Of(t.Priority)" /><StatusChip Value="L.Of(t.Status)" />
-        @if (_d.Overdue) { <StatusChip Text="Quá hạn SLA" Color="Color.Error" /> }
-        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/tickets">Danh sách</MudButton>
+        @if (_d.Overdue) { <StatusChip Text="@T("Quá hạn SLA")" Color="Color.Error" /> }
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/tickets">@T("Danh sách")</MudButton>
     </Actions>
 </PageTitle2>
 <MudGrid>
@@ -17,26 +17,26 @@
             <div class="prewrap">@t.Description</div>
             @if (t.Location is not null) { <MudText Typo="Typo.body2" Class="muted mt-2">Vị trí: @t.Location</MudText> }
             @if (t.Resolution is not null) { <MudAlert Severity="@(t.Status == TicketStatus.Rejected ? Severity.Error : Severity.Success)" Dense="true" Class="mt-3"><b>@(t.Status == TicketStatus.Rejected ? "Lý do từ chối" : "Kết quả xử lý"):</b> @t.Resolution</MudAlert> }
-            @if (t.Rating is { } r) { <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Cư dân đánh giá @r★ @t.RatingComment</MudAlert> }
+            @if (t.Rating is { } r) { <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">@T("Cư dân đánh giá {0}★", r) @t.RatingComment</MudAlert> }
         </MudPaper>
         <MudPaper Outlined="true" Class="pa-4 mt-3">
-            <MudText Typo="Typo.h6" Class="mb-2">Trao đổi & lịch sử</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Trao đổi & lịch sử")</MudText>
             @foreach (var c in _d.Comments)
             {
                 <div class="@($"comment {(c.SystemEvent is not null ? "comment-system" : c.FromResident ? "comment-resident" : c.IsInternal ? "comment-internal" : "")}")">
                     <div class="d-flex"><b class="flex-grow-1">@(c.SystemEvent is not null ? "Hệ thống" : c.AuthorName ?? "Cư dân")
-                        @if (c.FromResident) { <StatusChip Text="Cư dân" Color="Color.Secondary" /> } @if (c.IsInternal) { <StatusChip Text="Nội bộ" Color="Color.Warning" /> }</b>
+                        @if (c.FromResident) { <StatusChip Text="@T("Cư dân")" Color="Color.Secondary" /> } @if (c.IsInternal) { <StatusChip Text="@T("Nội bộ")" Color="Color.Warning" /> }</b>
                         <small class="muted">@Fmt.DT(c.CreatedAt)</small></div>
                     <div class="prewrap">@c.Content</div>
                 </div>
             }
             @if (t.Status is not (TicketStatus.Closed or TicketStatus.Rejected))
             {
-                <MudTextField @bind-Value="_comment" Label="Nội dung trao đổi" Lines="2" Variant="Variant.Outlined" Class="mt-3" />
+                <MudTextField @bind-Value="_comment" Label="@T("Nội dung trao đổi")" Lines="2" Variant="Variant.Outlined" Class="mt-3" />
                 <div class="d-flex align-center mt-2 gap-2">
-                    <MudCheckBox T="bool" @bind-Value="_internal" Label="Ghi chú nội bộ (cư dân không thấy)" Dense="true" Color="Color.Warning" />
+                    <MudCheckBox T="bool" @bind-Value="_internal" Label="@T("Ghi chú nội bộ (cư dân không thấy)")" Dense="true" Color="Color.Warning" />
                     <span class="flex-grow-1"></span>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy || string.IsNullOrWhiteSpace(_comment)" OnClick="Comment">Gửi</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy || string.IsNullOrWhiteSpace(_comment)" OnClick="Comment">@T("Gửi")</MudButton>
                 </div>
             }
         </MudPaper>
@@ -44,31 +44,31 @@
     <MudItem xs="12" md="4">
         <MudPaper Outlined="true" Class="pa-4">
             <dl class="info">
-                <dt>Người báo</dt><dd>@t.ReporterName @t.ReporterPhone</dd>
-                <dt>Người xử lý</dt><dd>@(_d.AssigneeName ?? "Chưa phân công")</dd>
-                <dt>Hạn xử lý</dt><dd class="@(_d.Overdue ? "text-error" : "")">@Fmt.DT(t.DueAt)</dd>
-                @if (t.ResolvedAt is not null) { <dt>Xử lý xong</dt><dd>@Fmt.DT(t.ResolvedAt)</dd> }
+                <dt>@T("Người báo")</dt><dd>@t.ReporterName @t.ReporterPhone</dd>
+                <dt>@T("Người xử lý")</dt><dd>@(_d.AssigneeName ?? "Chưa phân công")</dd>
+                <dt>@T("Hạn xử lý")</dt><dd class="@(_d.Overdue ? "text-error" : "")">@Fmt.DT(t.DueAt)</dd>
+                @if (t.ResolvedAt is not null) { <dt>@T("Xử lý xong")</dt><dd>@Fmt.DT(t.ResolvedAt)</dd> }
             </dl>
             @if (Can(Permissions.TicketManage) && t.Status is not (TicketStatus.Closed or TicketStatus.Rejected))
             {
                 <MudDivider Class="my-3" />
-                <MudSelect T="Guid?" @bind-Value="_assignee" Label="Phân công cho" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelect T="Guid?" @bind-Value="_assignee" Label="@T("Phân công cho")" Variant="Variant.Outlined" Margin="Margin.Dense">
                     @foreach (var h in _handlers) { <MudSelectItem T="Guid?" Value="h.Key">@h.Value</MudSelectItem> }
                 </MudSelect>
-                <MudSelect T="TicketPriority" @bind-Value="_priority" Label="Ưu tiên" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
+                <MudSelect T="TicketPriority" @bind-Value="_priority" Label="@T("Ưu tiên")" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
                     @foreach (var p in Enum.GetValues<TicketPriority>()) { <MudSelectItem Value="p">@TicketService.PriorityName(p)</MudSelectItem> }
                 </MudSelect>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" Class="mt-2" Disabled="_assignee is null || Busy" OnClick="Assign">Phân công</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" Class="mt-2" Disabled="_assignee is null || Busy" OnClick="Assign">@T("Phân công")</MudButton>
             }
             <div class="d-flex flex-column gap-2 mt-3">
-                @if (CanAct && t.Status is TicketStatus.New or TicketStatus.Assigned) { <MudButton Variant="Variant.Outlined" OnClick="() => Change(TicketStatus.InProgress)">Bắt đầu xử lý</MudButton> }
-                @if (CanAct && t.Status is TicketStatus.New or TicketStatus.Assigned or TicketStatus.InProgress) { <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => Change(TicketStatus.Resolved)">Báo đã xử lý</MudButton> }
-                @if (Can(Permissions.TicketManage) && t.Status is TicketStatus.New or TicketStatus.Assigned or TicketStatus.InProgress) { <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => Change(TicketStatus.Rejected)">Từ chối</MudButton> }
-                @if (Can(Permissions.TicketManage) && t.Status == TicketStatus.Resolved) { <MudButton Variant="Variant.Outlined" Color="Color.Success" OnClick="() => Change(TicketStatus.Closed)">Đóng phản ánh</MudButton> }
-                @if (CanAct && t.Status == TicketStatus.Resolved) { <MudButton Variant="Variant.Text" OnClick="() => Change(TicketStatus.InProgress)">Mở lại</MudButton> }
+                @if (CanAct && t.Status is TicketStatus.New or TicketStatus.Assigned) { <MudButton Variant="Variant.Outlined" OnClick="() => Change(TicketStatus.InProgress)">@T("Bắt đầu xử lý")</MudButton> }
+                @if (CanAct && t.Status is TicketStatus.New or TicketStatus.Assigned or TicketStatus.InProgress) { <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => Change(TicketStatus.Resolved)">@T("Báo đã xử lý")</MudButton> }
+                @if (Can(Permissions.TicketManage) && t.Status is TicketStatus.New or TicketStatus.Assigned or TicketStatus.InProgress) { <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => Change(TicketStatus.Rejected)">@T("Từ chối")</MudButton> }
+                @if (Can(Permissions.TicketManage) && t.Status == TicketStatus.Resolved) { <MudButton Variant="Variant.Outlined" Color="Color.Success" OnClick="() => Change(TicketStatus.Closed)">@T("Đóng phản ánh")</MudButton> }
+                @if (CanAct && t.Status == TicketStatus.Resolved) { <MudButton Variant="Variant.Text" OnClick="() => Change(TicketStatus.InProgress)">@T("Mở lại")</MudButton> }
             </div>
         </MudPaper>
-        <div class="mt-3"><AttachmentsPanel OwnerType="ticket" OwnerId="Id" Title="Ảnh / file" /></div>
+        <div class="mt-3"><AttachmentsPanel OwnerType="ticket" OwnerId="Id" Title="@T("Ảnh / file")" /></div>
     </MudItem>
 </MudGrid>
 @code {

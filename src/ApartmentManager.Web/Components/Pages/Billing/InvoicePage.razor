@@ -3,20 +3,20 @@
 @inject BillingService Svc
 @using ApartmentManager.Web.Api
 @if (_d is null) { <MudProgressLinear Indeterminate /> return; }
-<PageTitle2 Title="@($"Hoá đơn {_d.Code}")" Crumb="Hoá đơn" Subtitle="@($"Căn {_d.ApartmentCode} · {_d.BuildingName} · kỳ {L.Period(_d.Period)} · hạn {Fmt.D(_d.DueDate)}")">
+<PageTitle2 Title="@T("Hoá đơn {0}", _d.Code)" Crumb="@T("Hoá đơn")" Subtitle="@T("Căn {0} · {1} · kỳ {2} · hạn {3}", _d.ApartmentCode, _d.BuildingName, L.Period(_d.Period), Fmt.D(_d.DueDate))">
     <Actions>
-        <StatusChip Value="L.Of(_d.Status)" /> @if (!_d.IsPublished) { <StatusChip Text="Nháp - cư dân chưa thấy" /> }
+        <StatusChip Value="L.Of(_d.Status)" /> @if (!_d.IsPublished) { <StatusChip Text="@T("Nháp - cư dân chưa thấy")" /> }
         @if (Can(Permissions.BillingCollect) && _d.IsPublished && _d.Remaining > 0)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments" OnClick="OpenPay">Ghi nhận thu</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Payments" OnClick="OpenPay">@T("Ghi nhận thu")</MudButton>
         }
         @if (Can(Permissions.BillingManage) && _d.Status is InvoiceStatus.Unpaid or InvoiceStatus.Partial)
         {
-            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="AddLine">Thêm khoản / giảm trừ</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="AddLine">@T("Thêm khoản / giảm trừ")</MudButton>
         }
-        @if (Can(Permissions.BillingManage) && _d.Paid == 0 && _d.Status != InvoiceStatus.Cancelled)
+        @if (Can(Permissions.BillingIssue) && _d.Paid == 0 && _d.Status != InvoiceStatus.Cancelled)
         {
-            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="Cancel">Huỷ hoá đơn</MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="Cancel">@T("Huỷ hoá đơn")</MudButton>
         }
     </Actions>
 </PageTitle2>
@@ -24,26 +24,26 @@
 <MudGrid>
     <MudItem xs="12" md="8">
         <MudPaper Outlined="true" Class="pa-4">
-            <MudText Typo="Typo.h6" Class="mb-2">Chi tiết</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Chi tiết")</MudText>
             <MudSimpleTable Dense="true">
-                <thead><tr><th>Khoản phí</th><th class="num">Số lượng</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
+                <thead><tr><th>@T("Khoản phí")</th><th class="num">@T("Số lượng")</th><th class="num">@T("Đơn giá")</th><th class="num">@T("Thành tiền")</th></tr></thead>
                 <tbody>
                 @foreach (var l in _d.Lines)
                 {
                     <tr><td>@l.Description</td><td class="num">@l.Quantity.ToString("0.##")</td><td class="num">@l.UnitPrice.ToString("N0")</td><td class="num">@Fmt.Money(l.Amount)</td></tr>
                 }
-                <tr><td colspan="3" class="num"><b>Tổng cộng</b></td><td class="num"><b>@Fmt.Money(_d.Total)</b></td></tr>
-                <tr><td colspan="3" class="num">Đã thanh toán</td><td class="num">@Fmt.Money(_d.Paid)</td></tr>
-                <tr><td colspan="3" class="num"><b>Còn phải thu</b></td><td class="num"><b class="@(_d.Remaining > 0 ? "text-error" : "")">@Fmt.Money(_d.Remaining)</b></td></tr>
+                <tr><td colspan="3" class="num"><b>@T("Tổng cộng")</b></td><td class="num"><b>@Fmt.Money(_d.Total)</b></td></tr>
+                <tr><td colspan="3" class="num">@T("Đã thanh toán")</td><td class="num">@Fmt.Money(_d.Paid)</td></tr>
+                <tr><td colspan="3" class="num"><b>@T("Còn phải thu")</b></td><td class="num"><b class="@(_d.Remaining > 0 ? "text-error" : "")">@Fmt.Money(_d.Remaining)</b></td></tr>
                 </tbody>
             </MudSimpleTable>
             @if (_d.CancelReason is not null) { <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">Đã huỷ: @_d.CancelReason</MudAlert> }
             @if (_d.Note is not null) { <MudText Typo="Typo.body2" Class="muted mt-2">@_d.Note</MudText> }
         </MudPaper>
         <MudPaper Outlined="true" Class="pa-4 mt-3">
-            <MudText Typo="Typo.h6" Class="mb-2">Thanh toán</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Thanh toán")</MudText>
             <MudSimpleTable Dense="true">
-                <thead><tr><th>Ngày</th><th>Hình thức</th><th class="num">Số tiền</th><th>Mã GD / phiếu thu</th><th>Người báo / xác nhận</th><th>Trạng thái</th><th></th></tr></thead>
+                <thead><tr><th>@T("Ngày")</th><th>@T("Hình thức")</th><th class="num">@T("Số tiền")</th><th>@T("Mã GD / phiếu thu")</th><th>@T("Người báo / xác nhận")</th><th>@T("Trạng thái")</th><th></th></tr></thead>
                 <tbody>
                 @foreach (var p in _d.Payments)
                 {
@@ -52,48 +52,48 @@
                         <td><StatusChip Value="L.Of(p.Status)" /> @if (p.RejectReason is not null) { <small class="muted">@p.RejectReason</small> }</td>
                         <td class="nowrap">@if (p.Status == PaymentStatus.PendingConfirm && Can(Permissions.BillingCollect))
                             {
-                                <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => Confirm(p)">Xác nhận</MudButton>
-                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Reject(p)">Từ chối</MudButton>
+                                <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => Confirm(p)">@T("Xác nhận")</MudButton>
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Reject(p)">@T("Từ chối")</MudButton>
                             }</td></tr>
                 }
                 </tbody>
             </MudSimpleTable>
-            @if (_d.Payments.Count == 0) { <Empty Text="Chưa có thanh toán." /> }
+            @if (_d.Payments.Count == 0) { <Empty Text="@T("Chưa có thanh toán.")" /> }
         </MudPaper>
     </MudItem>
     <MudItem xs="12" md="4">
         <MudPaper Outlined="true" Class="pa-4 qr-card">
-            <MudText Typo="Typo.h6" Class="mb-2">Mã VietQR thanh toán</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">@T("Mã VietQR thanh toán")</MudText>
             @if (_qr is not null)
             {
                 <img src="@ApartmentManager.Web.Api.MobileApi.QrDataUri(_qr.Payload)" alt="Mã VietQR" class="qr-img" />
                 <dl class="info mt-2">
-                    <dt>Ngân hàng</dt><dd>@_qr.BankName</dd>
-                    <dt>Số tài khoản</dt><dd><b>@_qr.AccountNo</b></dd>
-                    <dt>Chủ tài khoản</dt><dd>@_qr.AccountName</dd>
-                    <dt>Số tiền</dt><dd><b>@Fmt.Money(_qr.Amount)</b></dd>
-                    <dt>Nội dung</dt><dd><code>@_qr.Content</code></dd>
+                    <dt>@T("Ngân hàng")</dt><dd>@_qr.BankName</dd>
+                    <dt>@T("Số tài khoản")</dt><dd><b>@_qr.AccountNo</b></dd>
+                    <dt>@T("Chủ tài khoản")</dt><dd>@_qr.AccountName</dd>
+                    <dt>@T("Số tiền")</dt><dd><b>@Fmt.Money(_qr.Amount)</b></dd>
+                    <dt>@T("Nội dung")</dt><dd><code>@_qr.Content</code></dd>
                 </dl>
             }
-            else { <Empty Text="@(_d.Remaining <= 0 ? "Hoá đơn đã thanh toán đủ." : "Dự án chưa khai báo tài khoản nhận tiền (Dự án & toà nhà).")" Icon="@Icons.Material.Outlined.QrCode2" /> }
+            else { <Empty Text="@(_d.Remaining <= 0 ? T("Hoá đơn đã thanh toán đủ.") : T("Dự án chưa khai báo tài khoản nhận tiền (Dự án & toà nhà)."))" Icon="@Icons.Material.Outlined.QrCode2" /> }
         </MudPaper>
     </MudItem>
 </MudGrid>
 
 <MudDialog @bind-Visible="_payOpen" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
-    <TitleContent>Ghi nhận thu tiền</TitleContent>
+    <TitleContent>@T("Ghi nhận thu tiền")</TitleContent>
     <DialogContent>
         <MudStack Spacing="2">
-            <MudNumericField @bind-Value="_amount" Label="Số tiền" Format="N0" Variant="Variant.Outlined" Max="_d.Remaining" Min="1" />
-            <MudSelect T="PaymentMethod" @bind-Value="_method" Label="Hình thức" Variant="Variant.Outlined">
+            <MudNumericField @bind-Value="_amount" Label="@T("Số tiền")" Format="N0" Variant="Variant.Outlined" Max="_d.Remaining" Min="1" />
+            <MudSelect T="PaymentMethod" @bind-Value="_method" Label="@T("Hình thức")" Variant="Variant.Outlined">
                 @foreach (var m in Enum.GetValues<PaymentMethod>()) { <MudSelectItem Value="m">@BillingService.MethodName(m)</MudSelectItem> }
             </MudSelect>
-            <MudDatePicker @bind-Date="_paidDate" Label="Ngày thu" Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="_ref" Label="Mã giao dịch / số phiếu thu" Variant="Variant.Outlined" />
-            <MudTextField @bind-Value="_note" Label="Ghi chú" Variant="Variant.Outlined" />
+            <MudDatePicker @bind-Date="_paidDate" Label="@T("Ngày thu")" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_ref" Label="@T("Mã giao dịch / số phiếu thu")" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_note" Label="@T("Ghi chú")" Variant="Variant.Outlined" />
         </MudStack>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _payOpen = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="SavePay">Lưu</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _payOpen = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="SavePay">@T("Lưu")</MudButton></DialogActions>
 </MudDialog>
 
 @code {
@@ -140,7 +140,7 @@
         if (desc is null) return;
         var amt = await Prompt("Số tiền", "Số tiền (nhập số âm cho giảm trừ, VD -50000)");
         if (amt is null) return;
-        if (!decimal.TryParse(amt.Replace(".", "").Replace(",", "").Replace(" ", ""), out var v)) { Snackbar.Add("Số tiền không hợp lệ.", Severity.Warning); return; }
+        if (!decimal.TryParse(amt.Replace(".", "").Replace(",", "").Replace(" ", ""), out var v)) { Snackbar.Add(T("Số tiền không hợp lệ."), Severity.Warning); return; }
         if (await Run(() => Svc.AddLineAsync(Id, desc, v), "Đã cập nhật hoá đơn")) await Reload();
     }
 

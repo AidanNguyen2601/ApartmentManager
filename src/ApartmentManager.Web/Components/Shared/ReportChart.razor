@@ -1,0 +1,176 @@
+@using ApartmentManager.Modules.Reports
+@* Biểu đồ SVG cho kết quả báo cáo. Cột đầu tiên là nhãn; các cột số trong Values là dãy số.
+   Bar: cột (nhiều dãy = cột chồng, chỉ dùng khi các phần cộng thành tổng). Line: đường. Pie: thanh tỷ trọng ngang.
+   Màu theo bảng màu phân loại đã kiểm định (thứ tự cố định), có bộ màu riêng cho chế độ tối. *@
+@if (_series.Count > 0 && _labels.Count > 0)
+{
+    <div class="viz @(Compact ? "viz-compact" : "")">
+        @if (_series.Count > 1)
+        {
+            <div class="viz-legend">
+                @foreach (var (s, i) in _series.Select((s, i) => (s, i)))
+                {
+                    <span class="viz-key"><i class="viz-swatch viz-s@(i + 1)"></i>@T(s.Name)</span>
+                }
+            </div>
+        }
+        @if (Kind == ChartKind.Pie)
+        {
+            var total = _series[0].Values.Sum(v => v ?? 0);
+            <div class="viz-meters">
+                @foreach (var (label, i) in _labels.Select((l, i) => (l, i)).OrderByDescending(x => _series[0].Values[x.i] ?? 0))
+                {
+                    var v = _series[0].Values[i] ?? 0;
+                    var pct = total > 0 ? v / total * 100 : 0;
+                    <div class="viz-meter" title="@($"{label}: {ReportFormat.Value(v, _series[0].Kind)} ({pct:0.#}%)")">
+                        <span class="viz-meter-name">@label</span>
+                        <span class="viz-meter-track"><span class="viz-meter-bar viz-s1" style="width:@Css(Math.Max(pct, 0.5))%"></span></span>
+                        <span class="viz-meter-value">@ReportFormat.Value(v, _series[0].Kind) <small>@pct.ToString("0.#")%</small></span>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <svg viewBox="0 0 @W @H" class="viz-svg" role="img" aria-label="@Title">
+                @* lưới & trục *@
+                @foreach (var t in _ticks)
+                {
+                    var y = Y(t);
+                    <g>
+                        <line x1="@L" x2="@(W - R)" y1="@Css(y)" y2="@Css(y)" class="viz-grid" />
+                        <text x="@(L - 6)" y="@Css(y + 4)" class="viz-axis" text-anchor="end">@ReportFormat.Compact(t, _series[0].Kind)</text>
+                    </g>
+                }
+                @for (var i = 0; i < _labels.Count; i++)
+                {
+                    if (i % LabelStep == 0)
+                    {
+                        <g><text x="@Css(Cx(i))" y="@(H - B + 16)" class="viz-axis" text-anchor="middle">@Short(_labels[i])</text></g>
+                    }
+                }
+                @if (Kind == ChartKind.Line)
+                {
+                    @foreach (var (s, si) in _series.Select((s, i) => (s, i)))
+                    {
+                        <polyline class="viz-line viz-stroke-s@(si + 1)" points="@Points(s)" />
+                        @for (var i = 0; i < _labels.Count; i++)
+                        {
+                            if (s.Values[i] is { } v && _labels.Count <= 40)
+                            {
+                                <circle cx="@Css(Cx(i))" cy="@Css(Y(v))" r="4" class="viz-dot viz-s@(si + 1)" />
+                            }
+                        }
+                    }
+                    @* vùng rê chuột từng nhãn (rộng hơn điểm) *@
+                    @for (var i = 0; i < _labels.Count; i++)
+                    {
+                        var idx = i;
+                        <g class="viz-hit">
+                            <rect x="@Css(Cx(idx) - Band / 2)" y="@T" width="@Css(Band)" height="@(H - T - B)" class="viz-hit-area" />
+                            <line x1="@Css(Cx(idx))" x2="@Css(Cx(idx))" y1="@T" y2="@(H - B)" class="viz-crosshair" />
+                            <title>@Tip(idx)</title>
+                        </g>
+                    }
+                }
+                else
+                {
+                    @for (var i = 0; i < _labels.Count; i++)
+                    {
+                        var idx = i;
+                        double baseV = 0;
+                        var bw = Math.Max(3, Math.Min(48, Band * 0.62));
+                        <g class="viz-hit">
+                            <rect x="@Css(Cx(idx) - Band / 2)" y="@T" width="@Css(Band)" height="@(H - T - B)" class="viz-hit-area" />
+                            @for (var si = 0; si < _series.Count; si++)
+                            {
+                                var v = Math.Max(0, _series[si].Values[idx] ?? 0);
+                                if (v <= 0) continue;
+                                var y1 = Y(baseV + v);
+                                var y0 = Y(baseV);
+                                var top = si == LastNonZero(idx);
+                                var h = Math.Max(0, y0 - y1 - (si > 0 ? 2 : 0)); // khe 2px giữa các phần
+                                <path d="@BarPath(Cx(idx) - bw / 2, y1, bw, h, top)" class="viz-bar viz-s@(si + 1)" />
+                                baseV += v;
+                            }
+                            <title>@Tip(idx)</title>
+                        </g>
+                    }
+                }
+                <line x1="@L" x2="@(W - R)" y1="@(H - B)" y2="@(H - B)" class="viz-baseline" />
+            </svg>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ReportResult Result { get; set; } = default!;
+    [Parameter] public ChartKind Kind { get; set; } = ChartKind.Bar;
+    [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private sealed record Series(string Name, ColumnKind Kind, double?[] Values);
+    private List<Series> _series = [];
+    private List<string> _labels = [];
+    private List<double> _ticks = [];
+    private double _max = 1;
+
+    private const int L = 64, R = 12, T = 12;
+    // Biểu đồ nhỏ (widget) vẽ ở khổ hẹp hơn để chữ trục không bị thu nhỏ khi co vào khung
+    private int W => Compact ? 520 : 800;
+    private int H => Compact ? 220 : 300;
+    private int B => 28;
+    private double Band => _labels.Count == 0 ? 0 : (W - L - R) / (double)_labels.Count;
+    private int LabelStep => Math.Max(1, (int)Math.Ceiling(_labels.Count / (Compact ? 8.0 : 14.0)));
+
+    protected override void OnParametersSet()
+    {
+        _series = []; _labels = []; _ticks = [];
+        if (Result is null || Result.Columns.Count < 2 || Kind == ChartKind.None) return;
+        var cols = Result.Columns;
+        var wanted = Values.Count > 0 ? Values : cols.Skip(1).Where(c => ReportFormat.IsNumeric(c.Kind)).Take(1).Select(c => c.Name).ToList();
+        // tối đa 4 dãy số (màu cố định theo thứ tự), không sinh thêm màu
+        foreach (var name in wanted.Take(4))
+        {
+            var i = cols.ToList().FindIndex(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (i <= 0 || !ReportFormat.IsNumeric(cols[i].Kind)) continue;
+            _series.Add(new Series(cols[i].Name, cols[i].Kind, Result.Rows.Select(r => ReportFormat.Number(r[i])).ToArray()));
+        }
+        if (_series.Count == 0) return;
+        _labels = Result.Rows.Select(r => ReportFormat.Display(r[0], cols[0].Kind)).ToList();
+        if (Kind == ChartKind.Pie) { _series = [_series[0]]; return; }
+
+        var max = Kind == ChartKind.Bar
+            ? Enumerable.Range(0, _labels.Count).Select(i => _series.Sum(s => Math.Max(0, s.Values[i] ?? 0))).DefaultIfEmpty(0).Max()
+            : _series.SelectMany(s => s.Values).Select(v => v ?? 0).DefaultIfEmpty(0).Max();
+        var step = NiceStep(max <= 0 ? 1 : max / 4);
+        _max = Math.Max(step, Math.Ceiling(max / step) * step);
+        for (var t = 0.0; t <= _max + step / 2; t += step) _ticks.Add(t);
+    }
+
+    private static double NiceStep(double raw)
+    {
+        var mag = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var n = raw / mag;
+        return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+    }
+
+    private double Cx(int i) => L + Band * (i + 0.5);
+    private double Y(double v) => T + (H - T - B) * (1 - v / _max);
+    private string Points(Series s) => string.Join(" ", Enumerable.Range(0, _labels.Count).Where(i => s.Values[i] is not null).Select(i => $"{Css(Cx(i))},{Css(Y(s.Values[i]!.Value))}"));
+    private int LastNonZero(int idx) => Enumerable.Range(0, _series.Count).LastOrDefault(si => (_series[si].Values[idx] ?? 0) > 0);
+    private string Tip(int i) => _labels[i] + "\n" + string.Join("\n", _series.Select(s => $"{s.Name}: {ReportFormat.Value(s.Values[i], s.Kind)}"));
+    private static string Short(string s) => s.Length > 12 ? s[..11] + "…" : s;
+    private static string Css(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Cột bo tròn 4px ở đầu dữ liệu (phần trên cùng), đáy vuông bám trục.</summary>
+    private static string BarPath(double x, double y, double w, double h, bool roundTop)
+    {
+        var r = roundTop ? Math.Min(4, Math.Min(w / 2, h)) : 0;
+        string F(double v) => Css(v);
+        return r <= 0
+            ? $"M{F(x)},{F(y)}h{F(w)}v{F(h)}h{F(-w)}Z"
+            : $"M{F(x)},{F(y + h)}V{F(y + r)}Q{F(x)},{F(y)} {F(x + r)},{F(y)}H{F(x + w - r)}Q{F(x + w)},{F(y)} {F(x + w)},{F(y + r)}V{F(y + h)}Z";
+    }
+}

@@ -2,53 +2,61 @@
 @inherits AppPage
 @inject AmenityService Svc
 @inject ProjectService Projects
-<PageTitle2 Title="Tiện ích & đặt chỗ" Subtitle="Cư dân đặt khung giờ trên app; BQL duyệt, đặt hộ và cấu hình tiện ích. Phí tiện ích tự vào hoá đơn kỳ sử dụng." />
+<PageTitle2 Title="@T("Tiện ích & đặt chỗ")" Subtitle="@T("Cư dân đặt khung giờ trên app; BQL duyệt, đặt hộ và cấu hình tiện ích. Phí tiện ích tự vào hoá đơn kỳ sử dụng.")" />
 <MudTabs Elevation="0" Outlined="true" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3" @bind-ActivePanelIndex="_tab">
-    <MudTabPanel Text="Lượt đặt" Icon="@Icons.Material.Outlined.EventAvailable">
-        <div class="toolbar">
-            <MudSelect T="BookingStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-                @foreach (var s in Enum.GetValues<BookingStatus>()) { <MudSelectItem T="BookingStatus?" Value="s">@AmenityService.StatusName(s)</MudSelectItem> }
-            </MudSelect>
-            <MudSelect T="Guid?" Value="_amenity" ValueChanged="a => { _amenity = a; _page = 1; return Reload(); }" Label="Tiện ích" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-                @foreach (var a in _amenities) { <MudSelectItem T="Guid?" Value="a.Id">@a.Name</MudSelectItem> }
-            </MudSelect>
-            <MudSwitch T="bool" Value="_upcoming" ValueChanged="v => { _upcoming = v; _page = 1; return Reload(); }" Label="Từ hôm nay" Color="Color.Primary" />
-            <span class="flex-grow-1"></span>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenBook">Đặt hộ cư dân</MudButton>
-        </div>
-        <MudSimpleTable Dense="true" Hover="true">
-            <thead><tr><th>Tiện ích</th><th>Thời gian</th><th>Căn hộ</th><th>Người đặt</th><th class="num">Khách</th><th class="num">Phí</th><th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var b in _data?.Items ?? [])
-            {
-                <tr><td><b>@b.AmenityName</b></td><td class="nowrap">@b.StartLocal.ToString("ddd dd/MM HH:mm")–@b.EndLocal.ToString("HH:mm")</td><td>@b.ApartmentCode</td><td>@b.BookedByName</td>
-                    <td class="num">@b.Guests</td><td class="num">@(b.Fee > 0 ? Fmt.Money(b.Fee) : "Miễn phí")</td><td class="muted">@b.Note @b.RejectReason</td><td><StatusChip Value="L.Of(b.Status)" /></td>
-                    <td class="nowrap">
-                        @if (b.Status == BookingStatus.Pending)
+    <MudTabPanel Text="@T("Lượt đặt")" Icon="@Icons.Material.Outlined.EventAvailable">
+        @if (Me.ProjectId is not null)
+        {
+            <AppGrid @ref="_grid" GridKey="bookings" ServerData="LoadPage" EmptyText="@T("Không có lượt đặt.")">
+                <ToolBar>
+                    <div class="toolbar">
+                        <MudSelect T="BookingStatus?" Value="_status" ValueChanged="s => { _status = s; return Reload(); }" Label="@T("Trạng thái")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                            @foreach (var s in Enum.GetValues<BookingStatus>()) { <MudSelectItem T="BookingStatus?" Value="s">@AmenityService.StatusName(s)</MudSelectItem> }
+                        </MudSelect>
+                        <MudSelect T="Guid?" Value="_amenity" ValueChanged="a => { _amenity = a; return Reload(); }" Label="@T("Tiện ích")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                            @foreach (var a in _amenities) { <MudSelectItem T="Guid?" Value="a.Id">@a.Name</MudSelectItem> }
+                        </MudSelect>
+                        <MudSwitch T="bool" Value="_upcoming" ValueChanged="v => { _upcoming = v; return Reload(); }" Label="@T("Từ hôm nay")" Color="Color.Primary" />
+                        <span class="flex-grow-1"></span>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="OpenBook">@T("Đặt hộ cư dân")</MudButton>
+                    </div>
+                </ToolBar>
+                <Columns>
+                    <GridCol Key="amenity" Title="@T("Tiện ích")" Required="true"><b>@context.AmenityName</b></GridCol>
+                    <GridCol Key="time" Title="@T("Thời gian")" CellClass="nowrap">@context.StartLocal.ToString("ddd dd/MM HH:mm")–@context.EndLocal.ToString("HH:mm")</GridCol>
+                    <GridCol Key="apartment" Title="@T("Căn hộ")">@context.ApartmentCode</GridCol>
+                    <GridCol Key="bookedby" Title="@T("Người đặt")">@context.BookedByName</GridCol>
+                    <GridCol Key="guests" Title="@T("Khách")" Num="true">@context.Guests</GridCol>
+                    <GridCol Key="fee" Title="@T("Phí")" Num="true">@(context.Fee > 0 ? Fmt.Money(context.Fee) : T("Miễn phí"))</GridCol>
+                    <GridCol Key="note" Title="@T("Ghi chú")" CellClass="muted">@context.Note @context.RejectReason</GridCol>
+                    <GridCol Key="status" Title="@T("Trạng thái")"><StatusChip Value="L.Of(context.Status)" /></GridCol>
+                    @if (Can(Permissions.AmenityApprove))
+                    {
+                    <GridCol Key="actions" Title="@T("Thao tác")" CellClass="nowrap">
+                        @if (context.Status == BookingStatus.Pending)
                         {
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="() => Approve(b)">Duyệt</MudButton>
-                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Reject(b)">Từ chối</MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="() => Approve(context)">@T("Duyệt")</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Reject(context)">@T("Từ chối")</MudButton>
                         }
-                        else if (b.Status == BookingStatus.Approved && b.EndLocal > Fmt.NowLocal)
+                        else if (context.Status == BookingStatus.Approved && context.EndLocal > Fmt.NowLocal)
                         {
-                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Cancel(b)">Huỷ</MudButton>
+                            <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Cancel(context)">@T("Huỷ")</MudButton>
                         }
-                    </td></tr>
-            }
-            </tbody>
-        </MudSimpleTable>
-        @if (_data is { Total: 0 }) { <Empty Text="Không có lượt đặt." /> }
-        @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+                    </GridCol>
+                    }
+                </Columns>
+            </AppGrid>
+        }
     </MudTabPanel>
-    <MudTabPanel Text="Danh sách tiện ích" Icon="@Icons.Material.Outlined.Settings">
-        <div class="toolbar"><span class="flex-grow-1"></span><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm tiện ích</MudButton></div>
+    <MudTabPanel Text="@T("Danh sách tiện ích")" Icon="@Icons.Material.Outlined.Settings">
+        <div class="toolbar"><span class="flex-grow-1"></span><MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("Thêm tiện ích")</MudButton></div>
         <MudSimpleTable Dense="true" Hover="true">
-            <thead><tr><th>Tên</th><th>Vị trí</th><th>Giờ mở</th><th>Khung</th><th class="num">Phí / khung</th><th>Duyệt</th><th>Đặt trước</th><th></th></tr></thead>
+            <thead><tr><th>@T("Tên")</th><th>@T("Vị trí")</th><th>@T("Giờ mở")</th><th>Khung</th><th class="num">@T("Phí / khung")</th><th>@T("Duyệt")</th><th>@T("Đặt trước")</th><th></th></tr></thead>
             <tbody>
             @foreach (var a in _amenities)
             {
                 <tr class="@(a.IsActive ? "" : "muted")"><td><b>@a.Name</b></td><td>@a.Location</td><td>@a.OpenTime.ToString("HH:mm")–@a.CloseTime.ToString("HH:mm")</td>
-                    <td>@a.SlotMinutes phút (tối đa @a.MaxSlotsPerBooking)</td><td class="num">@(a.FeePerSlot > 0 ? Fmt.Money(a.FeePerSlot) : "Miễn phí")</td>
+                    <td>@T("{0} phút (tối đa {1})", a.SlotMinutes, a.MaxSlotsPerBooking)</td><td class="num">@(a.FeePerSlot > 0 ? Fmt.Money(a.FeePerSlot) : T("Miễn phí"))</td>
                     <td>@(a.RequiresApproval ? "Cần duyệt" : "Tự động")</td><td>@a.MaxAdvanceDays ngày</td>
                     <td><MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(a)" /></td></tr>
             }
@@ -58,36 +66,36 @@
 </MudTabs>
 
 <MudDialog @bind-Visible="_editOpen" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent>Tiện ích</TitleContent>
+    <TitleContent>@T("Tiện ích")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="12" sm="7"><MudTextField @bind-Value="_e.Name" Label="Tên tiện ích" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12" sm="5"><MudTextField @bind-Value="_e.Location" Label="Vị trí" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6" sm="3"><MudTimePicker Time="_e.OpenTime.ToTimeSpan()" TimeChanged="t => _e.OpenTime = TimeOnly.FromTimeSpan(t ?? TimeSpan.Zero)" Label="Mở cửa" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6" sm="3"><MudTimePicker Time="_e.CloseTime.ToTimeSpan()" TimeChanged="t => _e.CloseTime = TimeOnly.FromTimeSpan(t ?? TimeSpan.Zero)" Label="Đóng cửa" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6" sm="3"><MudNumericField @bind-Value="_e.SlotMinutes" Label="Khung (phút)" Step="15" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6" sm="3"><MudNumericField @bind-Value="_e.MaxSlotsPerBooking" Label="Tối đa khung/lượt" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudNumericField @bind-Value="_e.FeePerSlot" Label="Phí mỗi khung (đ)" Format="N0" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudNumericField @bind-Value="_e.Deposit" Label="Đặt cọc (đ)" Format="N0" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudNumericField @bind-Value="_e.MaxAdvanceDays" Label="Đặt trước tối đa (ngày)" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudNumericField @bind-Value="_e.MaxActivePerApartment" Label="Lượt sắp tới tối đa / căn" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_e.Description" Label="Mô tả" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_e.Rules" Label="Nội quy (hiện trên app)" Lines="3" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudSwitch @bind-Value="_e.RequiresApproval" Label="Cần BQL duyệt" Color="Color.Primary" /></MudItem>
-            <MudItem xs="6"><MudSwitch @bind-Value="_e.IsActive" Label="Đang mở đặt" Color="Color.Primary" /></MudItem>
+            <MudItem xs="12" sm="7"><MudTextField @bind-Value="_e.Name" Label="@T("Tên tiện ích")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" sm="5"><MudTextField @bind-Value="_e.Location" Label="@T("Vị trí")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="3"><MudTimePicker Time="_e.OpenTime.ToTimeSpan()" TimeChanged="t => _e.OpenTime = TimeOnly.FromTimeSpan(t ?? TimeSpan.Zero)" Label="@T("Mở cửa")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="3"><MudTimePicker Time="_e.CloseTime.ToTimeSpan()" TimeChanged="t => _e.CloseTime = TimeOnly.FromTimeSpan(t ?? TimeSpan.Zero)" Label="@T("Đóng cửa")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="3"><MudNumericField @bind-Value="_e.SlotMinutes" Label="@T("Khung (phút)")" Step="15" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6" sm="3"><MudNumericField @bind-Value="_e.MaxSlotsPerBooking" Label="@T("Tối đa khung/lượt")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="_e.FeePerSlot" Label="@T("Phí mỗi khung (đ)")" Format="N0" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="_e.Deposit" Label="@T("Đặt cọc (đ)")" Format="N0" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="_e.MaxAdvanceDays" Label="@T("Đặt trước tối đa (ngày)")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="_e.MaxActivePerApartment" Label="@T("Lượt sắp tới tối đa / căn")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_e.Description" Label="@T("Mô tả")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_e.Rules" Label="@T("Nội quy (hiện trên app)")" Lines="3" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSwitch @bind-Value="_e.RequiresApproval" Label="@T("Cần BQL duyệt")" Color="Color.Primary" /></MudItem>
+            <MudItem xs="6"><MudSwitch @bind-Value="_e.IsActive" Label="@T("Đang mở đặt")" Color="Color.Primary" /></MudItem>
         </MudGrid>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _editOpen = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="SaveAmenity">Lưu</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _editOpen = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="SaveAmenity">@T("Lưu")</MudButton></DialogActions>
 </MudDialog>
 
 <MudDialog @bind-Visible="_bookOpen" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent>Đặt hộ cư dân</TitleContent>
+    <TitleContent>@T("Đặt hộ cư dân")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="6"><MudSelect T="Guid?" Value="_bAmenity" ValueChanged="a => { _bAmenity = a; return LoadSlots(); }" Label="Tiện ích" Variant="Variant.Outlined">
+            <MudItem xs="6"><MudSelect T="Guid?" Value="_bAmenity" ValueChanged="a => { _bAmenity = a; return LoadSlots(); }" Label="@T("Tiện ích")" Variant="Variant.Outlined">
                 @foreach (var a in _amenities.Where(a => a.IsActive)) { <MudSelectItem T="Guid?" Value="a.Id">@a.Name</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="_bDate" DateChanged="d => { _bDate = d; return LoadSlots(); }" Label="Ngày" Variant="Variant.Outlined" MinDate="Fmt.NowLocal.Date" /></MudItem>
-            <MudItem xs="12"><MudAutocomplete T="ApartmentItem" @bind-Value="_bApt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="Căn hộ" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="_bDate" DateChanged="d => { _bDate = d; return LoadSlots(); }" Label="@T("Ngày")" Variant="Variant.Outlined" MinDate="Fmt.NowLocal.Date" /></MudItem>
+            <MudItem xs="12"><MudAutocomplete T="ApartmentItem" @bind-Value="_bApt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="@T("Căn hộ")" Variant="Variant.Outlined" /></MudItem>
             <MudItem xs="12">
                 <div class="slot-grid">
                     @foreach (var s in _slots)
@@ -97,22 +105,21 @@
                     }
                 </div>
             </MudItem>
-            <MudItem xs="4"><MudNumericField @bind-Value="_bSlots" Label="Số khung" Min="1" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="4"><MudNumericField @bind-Value="_bGuests" Label="Số khách" Min="0" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_bNote" Label="Ghi chú" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudNumericField @bind-Value="_bSlots" Label="@T("Số khung")" Min="1" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudNumericField @bind-Value="_bGuests" Label="@T("Số khách")" Min="0" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_bNote" Label="@T("Ghi chú")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _bookOpen = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy || _bStart is null || _bApt is null" OnClick="Book">Đặt</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _bookOpen = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy || _bStart is null || _bApt is null" OnClick="Book">@T("Đặt")</MudButton></DialogActions>
 </MudDialog>
 
 @code {
     private int _tab;
     private List<AmenityView> _amenities = [];
-    private PagedResult<BookingView>? _data;
+    private AppGrid<BookingView>? _grid;
     private BookingStatus? _status;
     private Guid? _amenity;
     private bool _upcoming = true;
-    private int _page = 1;
     private AmenityEditModel _e = new();
     private bool _editOpen, _bookOpen;
     private List<ApartmentItem>? _apts;
@@ -136,10 +143,10 @@
     {
         if (Me.ProjectId is null) return;
         _amenities = await Load(() => Svc.ListAsync(includeInactive: true)) ?? [];
-        await Reload();
     }
 
-    private async Task Reload() => _data = await Load(() => Svc.BookingsAsync(_amenity, _status, _upcoming ? Fmt.Today : null, null, _page, 40));
+    private Task<PagedResult<BookingView>?> LoadPage(int page, int size) => Load(() => Svc.BookingsAsync(_amenity, _status, _upcoming ? Fmt.Today : null, null, page, size));
+    private Task Reload(bool resetPage = true) => _grid?.ReloadAsync(resetPage) ?? Task.CompletedTask;
 
     private void Edit(AmenityView? a)
     {
@@ -159,9 +166,9 @@
         if (await Run(() => Svc.SaveAsync(v), "Đã lưu tiện ích")) { _editOpen = false; _amenities = await Svc.ListAsync(includeInactive: true); }
     }
 
-    private async Task Approve(BookingView b) { if (await Run(() => Svc.ApproveAsync(b.Id), "Đã duyệt")) await Reload(); }
-    private async Task Reject(BookingView b) { var r = await Prompt("Từ chối lượt đặt", "Lý do (cư dân sẽ thấy)"); if (r is not null && await Run(() => Svc.RejectAsync(b.Id, r), "Đã từ chối")) await Reload(); }
-    private async Task Cancel(BookingView b) { var r = await Prompt("Huỷ lượt đặt", "Lý do (cư dân sẽ thấy)"); if (r is not null && await Run(() => Svc.CancelAsync(b.Id, r), "Đã huỷ")) await Reload(); }
+    private async Task Approve(BookingView b) { if (await Run(() => Svc.ApproveAsync(b.Id), "Đã duyệt")) await Reload(false); }
+    private async Task Reject(BookingView b) { var r = await Prompt("Từ chối lượt đặt", "Lý do (cư dân sẽ thấy)"); if (r is not null && await Run(() => Svc.RejectAsync(b.Id, r), "Đã từ chối")) await Reload(false); }
+    private async Task Cancel(BookingView b) { var r = await Prompt("Huỷ lượt đặt", "Lý do (cư dân sẽ thấy)"); if (r is not null && await Run(() => Svc.CancelAsync(b.Id, r), "Đã huỷ")) await Reload(false); }
 
     private async Task<IEnumerable<ApartmentItem>> SearchApts(string? q, CancellationToken ct)
     {
@@ -175,6 +182,6 @@
     private async Task Book()
     {
         if (await Run(() => Svc.BookAsync(new NewBooking(_bAmenity!.Value, _bApt!.Id, DateOnly.FromDateTime(_bDate!.Value), _bStart!.Value, _bSlots, _bGuests, _bNote)), "Đã đặt"))
-        { _bookOpen = false; await Reload(); }
+        { _bookOpen = false; await Reload(false); }
     }
 }

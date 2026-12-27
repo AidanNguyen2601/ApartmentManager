@@ -26,16 +26,16 @@ public abstract class AppPage : ComponentBase
         try
         {
             await action();
-            if (success is not null) Snackbar.Add(success, Severity.Success);
+            if (success is not null) Snackbar.Add(T(success), Severity.Success);
             return true;
         }
-        catch (NotFoundException ex) { Snackbar.Add(ex.Message, Severity.Warning); }
-        catch (ForbiddenException ex) { Snackbar.Add(ex.Message, Severity.Error); }
-        catch (AppException ex) { Snackbar.Add(ex.Message, Severity.Warning); }
+        catch (NotFoundException ex) { Snackbar.Add(T(ex.Message), Severity.Warning); }
+        catch (ForbiddenException ex) { Snackbar.Add(T(ex.Message), Severity.Error); }
+        catch (AppException ex) { Snackbar.Add(T(ex.Message), Severity.Warning); }
         catch (Exception ex)
         {
             Log.LogError(ex, "Lỗi giao diện");
-            Snackbar.Add("Có lỗi hệ thống. Vui lòng thử lại hoặc báo quản trị.", Severity.Error);
+            Snackbar.Add(T("Có lỗi hệ thống. Vui lòng thử lại hoặc báo quản trị."), Severity.Error);
         }
         finally
         {
@@ -53,13 +53,13 @@ public abstract class AppPage : ComponentBase
     }
 
     protected async Task<bool> Confirm(string message, string yes = "Đồng ý") =>
-        await Dialogs.ShowMessageBoxAsync("Xác nhận", message, yesText: yes, cancelText: "Huỷ") == true;
+        await Dialogs.ShowMessageBoxAsync(T("Xác nhận"), T(message), yesText: T(yes), cancelText: T("Huỷ")) == true;
 
     /// <summary>Hộp nhập một dòng (lý do từ chối, lý do huỷ...). Trả về null nếu huỷ.</summary>
     protected async Task<string?> Prompt(string title, string label, bool required = true)
     {
-        var p = new DialogParameters<PromptDialog> { { x => x.Label, label }, { x => x.Required, required } };
-        var dlg = await Dialogs.ShowAsync<PromptDialog>(title, p, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var p = new DialogParameters<PromptDialog> { { x => x.Label, T(label) }, { x => x.Required, required } };
+        var dlg = await Dialogs.ShowAsync<PromptDialog>(T(title), p, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         var r = await dlg.Result;
         return r is { Canceled: false, Data: string s } ? s : null;
     }
@@ -102,10 +102,10 @@ public static class Fmt
     public static string Ago(DateTime utc)
     {
         var span = DateTime.UtcNow - utc;
-        return span.TotalMinutes < 1 ? "vừa xong"
-            : span.TotalHours < 1 ? $"{(int)span.TotalMinutes} phút trước"
-            : span.TotalDays < 1 ? $"{(int)span.TotalHours} giờ trước"
-            : span.TotalDays < 7 ? $"{(int)span.TotalDays} ngày trước"
+        return span.TotalMinutes < 1 ? Localization.L10n.T("vừa xong")
+            : span.TotalHours < 1 ? Localization.L10n.T("{0} phút trước", (int)span.TotalMinutes)
+            : span.TotalDays < 1 ? Localization.L10n.T("{0} giờ trước", (int)span.TotalHours)
+            : span.TotalDays < 7 ? Localization.L10n.T("{0} ngày trước", (int)span.TotalDays)
             : D(utc);
     }
 

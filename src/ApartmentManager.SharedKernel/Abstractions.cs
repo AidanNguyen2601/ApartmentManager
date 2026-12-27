@@ -31,6 +31,8 @@ public interface ICurrentUser
     Guid? ProjectId { get; }
     /// <summary>Tài khoản cư dân (đăng nhập app) — chỉ truy cập căn hộ của mình.</summary>
     bool IsResident { get; }
+    /// <summary>Vùng dữ liệu theo toà trong dự án hiện tại: null = mọi toà; có giá trị = chỉ các toà này.</summary>
+    IReadOnlyList<Guid>? BuildingScope { get; }
     /// <summary>Nhân viên được làm việc với dự án này không.</summary>
     bool CanAccessProject(Guid projectId);
 }

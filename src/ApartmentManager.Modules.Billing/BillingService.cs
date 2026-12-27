@@ -1,3 +1,4 @@
+using ApartmentManager.Modules.Core.Application;
 using ApartmentManager.Modules.Core.Domain;
 using ApartmentManager.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +77,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         me.Require(Permissions.MeterRecord);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var apts = await Billable(db, pid, period).Where(a => buildingId == null || a.BuildingId == buildingId)
+        var apts = await Billable(db, pid, period).InBuildings(me).Where(a => buildingId == null || a.BuildingId == buildingId)
             .OrderBy(a => a.Building!.SortOrder).ThenBy(a => a.Code)
             .Select(a => new { a.Id, a.Code, Building = a.Building!.Name }).ToListAsync(ct);
         var ids = apts.Select(a => a.Id).ToList();
@@ -100,7 +101,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         await using var db = dbf.Create();
         await EnsureEditableAsync(db, pid, period, ct);
         var ids = list.Select(r => r.ApartmentId).ToList();
-        if (await db.Set<Apartment>().CountAsync(a => ids.Contains(a.Id) && a.ProjectId == pid, ct) != ids.Distinct().Count()) throw new ForbiddenException();
+        if (await db.Set<Apartment>().InBuildings(me).CountAsync(a => ids.Contains(a.Id) && a.ProjectId == pid, ct) != ids.Distinct().Count()) throw new ForbiddenException(DataScope.OutOfScope);
         var existing = await db.Set<MeterReading>().Where(r => ids.Contains(r.ApartmentId) && r.Kind == kind && r.Period == period).ToDictionaryAsync(r => r.ApartmentId, ct);
         foreach (var r in list)
         {
@@ -153,6 +154,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
     {
         me.Require(Permissions.BillingManage);
         var pid = me.RequireProject();
+        me.RequireAllBuildings();
         await using var db = dbf.Create();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var bp = await EnsureEditableAsync(db, pid, period, ct);
@@ -240,8 +242,9 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
     /// <summary>Phát hành kỳ: cư dân thấy hoá đơn trên app và nhận thông báo.</summary>
     public async Task<int> IssueAsync(int period, CancellationToken ct = default)
     {
-        me.Require(Permissions.BillingManage);
+        me.Require(Permissions.BillingIssue);
         var pid = me.RequireProject();
+        me.RequireAllBuildings();
         await using var db = dbf.Create();
         var bp = await db.Set<BillingPeriod>().FirstOrDefaultAsync(x => x.ProjectId == pid && x.Period == period, ct) ?? throw new AppException("Kỳ này chưa lập hoá đơn.");
         if (bp.Status != PeriodStatus.Draft) throw new AppException("Kỳ đã phát hành.");
@@ -263,8 +266,9 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
 
     public async Task ClosePeriodAsync(int period, CancellationToken ct = default)
     {
-        me.Require(Permissions.BillingManage);
+        me.Require(Permissions.BillingIssue);
         var pid = me.RequireProject();
+        me.RequireAllBuildings();
         await using var db = dbf.Create();
         var bp = await db.Set<BillingPeriod>().FirstOrDefaultAsync(x => x.ProjectId == pid && x.Period == period, ct) ?? throw new NotFoundException("kỳ phí");
         if (bp.Status != PeriodStatus.Issued) throw new AppException("Chỉ khoá sổ kỳ đã phát hành.");
@@ -278,7 +282,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         me.Require(Permissions.BillingView);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Invoice>().AsNoTracking().Where(i => i.ProjectId == pid);
+        var q = db.Set<Invoice>().AsNoTracking().Where(i => i.ProjectId == pid).InScope(db, me, i => i.ApartmentId);
         if (apartmentId is { } aid) q = q.Where(i => i.ApartmentId == aid);
         if (period is { } p) q = q.Where(i => i.Period == p);
         if (status is { } s) q = q.Where(i => i.Status == s);
@@ -306,6 +310,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         {
             me.Require(Permissions.BillingView);
             if (!me.CanAccessProject(inv.ProjectId)) throw new ForbiddenException();
+            if (inv.ProjectId == me.ProjectId) await db.EnsureApartmentAsync(me, inv.ApartmentId, ct);
         }
         return inv;
     }
@@ -337,11 +342,12 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
 
     public async Task CancelInvoiceAsync(Guid id, string reason, CancellationToken ct = default)
     {
-        me.Require(Permissions.BillingManage);
+        me.Require(Permissions.BillingIssue);
         if (string.IsNullOrWhiteSpace(reason)) throw new ValidationException("Nhập lý do huỷ.");
         await using var db = dbf.Create();
         var i = await db.Set<Invoice>().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("hoá đơn");
         if (i.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, i.ApartmentId, ct);
         if (i.Paid > 0) throw new AppException("Hoá đơn đã có thanh toán, không huỷ được.");
         if (await db.Set<Payment>().AnyAsync(p => p.InvoiceId == id && p.Status == PaymentStatus.PendingConfirm, ct)) throw new AppException("Hoá đơn đang có khoản chờ xác nhận.");
         i.Status = InvoiceStatus.Cancelled; i.CancelReason = reason.Trim();
@@ -356,6 +362,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         await using var db = dbf.Create();
         var i = await db.Set<Invoice>().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == invoiceId, ct) ?? throw new NotFoundException("hoá đơn");
         if (i.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, i.ApartmentId, ct);
         if (i.Status is InvoiceStatus.Cancelled or InvoiceStatus.Paid) throw new AppException("Hoá đơn đã thanh toán đủ hoặc đã huỷ.");
         if (i.Total + amount < i.Paid) throw new ValidationException("Giảm trừ vượt quá phần chưa thanh toán.");
         i.Lines.Add(new InvoiceLine { InvoiceId = i.Id, FeeCode = amount > 0 ? FeeCodes.Other : "DISCOUNT", Description = description.Trim(), Quantity = 1, UnitPrice = amount,
@@ -377,7 +384,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         me.Require(Permissions.BillingView);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Payment>().AsNoTracking().Where(p => p.ProjectId == pid);
+        var q = db.Set<Payment>().AsNoTracking().Where(p => p.ProjectId == pid).InScope(db, me, p => p.Invoice!.ApartmentId);
         if (status is { } s) q = q.Where(p => p.Status == s);
         if (period is { } per) q = q.Where(p => p.Invoice!.Period == per);
         if (!string.IsNullOrWhiteSpace(search)) { var t = $"%{search.Trim()}%"; q = q.Where(p => EF.Functions.ILike(p.Invoice!.Code, t) || EF.Functions.ILike(p.Invoice.Apartment!.Code, t) || (p.Reference != null && EF.Functions.ILike(p.Reference, t))); }
@@ -392,6 +399,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var i = await db.Set<Invoice>().FirstOrDefaultAsync(x => x.Id == invoiceId, ct) ?? throw new NotFoundException("hoá đơn");
         if (i.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, i.ApartmentId, ct);
         ValidateAmount(i, amount);
         if (paidDate > clock.Today) throw new ValidationException("Ngày thu không được sau hôm nay.");
         db.Set<Payment>().Add(new Payment
@@ -457,6 +465,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var p = await db.Set<Payment>().Include(x => x.Invoice).FirstOrDefaultAsync(x => x.Id == paymentId, ct) ?? throw new NotFoundException("khoản thanh toán");
         if (p.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, p.Invoice!.ApartmentId, ct);
         if (p.Status != PaymentStatus.PendingConfirm) throw new AppException("Khoản này đã được xử lý.");
         var i = p.Invoice!;
         ValidateAmount(i, p.Amount);
@@ -475,6 +484,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         await using var db = dbf.Create();
         var p = await db.Set<Payment>().Include(x => x.Invoice).FirstOrDefaultAsync(x => x.Id == paymentId, ct) ?? throw new NotFoundException("khoản thanh toán");
         if (p.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, p.Invoice!.ApartmentId, ct);
         if (p.Status != PaymentStatus.PendingConfirm) throw new AppException("Khoản này đã được xử lý.");
         p.Status = PaymentStatus.Rejected; p.RejectReason = reason.Trim(); p.ConfirmedBy = me.UserId; p.ConfirmedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
@@ -488,7 +498,7 @@ public sealed class BillingService(IAppDbFactory dbf, ICurrentUser me, IClock cl
         me.Require(Permissions.BillingView);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var groups = await db.Set<Invoice>().AsNoTracking()
+        var groups = await db.Set<Invoice>().AsNoTracking().InScope(db, me, i => i.ApartmentId)
             .Where(i => i.ProjectId == pid && i.IsPublished && (i.Status == InvoiceStatus.Unpaid || i.Status == InvoiceStatus.Partial) && (buildingId == null || i.Apartment!.BuildingId == buildingId))
             .GroupBy(i => i.ApartmentId)
             .Select(g => new { ApartmentId = g.Key, Count = g.Count(), Remaining = g.Sum(i => i.Total - i.Paid), Oldest = g.Min(i => i.DueDate) }).ToListAsync(ct);
@@ -536,14 +546,14 @@ internal sealed class OverdueInvoiceJob(IAppDbFactory dbf, IClock clock, INotifi
     }
 }
 
-internal sealed class BillingDashboard(IAppDbFactory dbf, IClock clock) : IDashboardContributor
+internal sealed class BillingDashboard(IAppDbFactory dbf, IClock clock, ICurrentUser me) : IDashboardContributor
 {
     public async Task<IEnumerable<DashboardItem>> GetAsync(Guid projectId, CancellationToken ct)
     {
         await using var db = dbf.Create();
         var today = clock.Today;
-        var pending = await db.Set<Payment>().CountAsync(p => p.ProjectId == projectId && p.Status == PaymentStatus.PendingConfirm, ct);
-        var overdue = await db.Set<Invoice>().CountAsync(i => i.ProjectId == projectId && i.IsPublished && i.DueDate < today && (i.Status == InvoiceStatus.Unpaid || i.Status == InvoiceStatus.Partial), ct);
+        var pending = await db.Set<Payment>().InScope(db, me, p => p.Invoice!.ApartmentId).CountAsync(p => p.ProjectId == projectId && p.Status == PaymentStatus.PendingConfirm, ct);
+        var overdue = await db.Set<Invoice>().InScope(db, me, i => i.ApartmentId).CountAsync(i => i.ProjectId == projectId && i.IsPublished && i.DueDate < today && (i.Status == InvoiceStatus.Unpaid || i.Status == InvoiceStatus.Partial), ct);
         return
         [
             new("billing", "Chuyển khoản chờ xác nhận", pending, "/billing/payments", pending > 0 ? "warning" : "info"),

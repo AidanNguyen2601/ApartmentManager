@@ -2,48 +2,85 @@
 @inherits AppPage
 @inject RoleService Svc
 @if (Denied) { <AccessDenied /> return; }
-<PageTitle2 Title="Vai trò & phân quyền" Subtitle="Một người có thể có nhiều vai trò; quyền là hợp của các vai trò. Thay đổi có hiệu lực khi người dùng đăng nhập lại.">
-    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm vai trò</MudButton></Actions>
+<PageTitle2 Title="@T("Vai trò & phân quyền")" Subtitle="@T("Vai trò là nhóm quyền. Một người có thể có nhiều vai trò; quyền là hợp của các vai trò, cộng/trừ quyền riêng ở trang Nhân viên. Thay đổi vai trò có hiệu lực khi người dùng đăng nhập lại.")">
+    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">@T("Thêm vai trò")</MudButton></Actions>
 </PageTitle2>
+<MudTabs Elevation="0" Outlined="true" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3">
+<MudTabPanel Text="@T("Danh sách vai trò")" Icon="@Icons.Material.Outlined.Groups">
 <MudGrid>
     @foreach (var r in _items)
     {
         <MudItem xs="12" md="6" lg="4">
             <MudPaper Outlined="true" Class="pa-3 role-card">
                 <div class="d-flex align-center">
-                    <MudText Typo="Typo.h6" Class="flex-grow-1">@r.Name</MudText>
+                    <MudText Typo="Typo.h6" Class="flex-grow-1">@T(r.Name)</MudText>
                     <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(r)" />
                     @if (!r.IsSystem) { <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => Delete(r)" /> }
                 </div>
-                <MudText Typo="Typo.caption" Class="muted">@r.Code · @r.UserCount người dùng @(r.IsSystem ? "· vai trò hệ thống" : "")</MudText>
-                <MudText Typo="Typo.body2" Class="mt-1">@r.Description</MudText>
+                <MudText Typo="Typo.caption" Class="muted">@r.Code · @T("{0} người dùng", r.UserCount) @(r.IsSystem ? "· " + T("vai trò hệ thống") : "")</MudText>
+                <MudText Typo="Typo.body2" Class="mt-1">@T(r.Description)</MudText>
                 <MudText Typo="Typo.caption" Class="mt-2 d-block">@r.Permissions.Count / @Permissions.All.Count quyền</MudText>
             </MudPaper>
         </MudItem>
     }
 </MudGrid>
+</MudTabPanel>
+<MudTabPanel Text="@T("Ma trận phân quyền")" Icon="@Icons.Material.Outlined.GridOn">
+    <MudText Typo="Typo.body2" Class="muted mb-2">@T("Tích để cấp quyền cho vai trò, lưu ngay. Vai trò Quản trị hệ thống luôn có mọi quyền.")</MudText>
+    <div class="am-grid-scroll">
+        <table class="am-table matrix">
+            <thead>
+                <tr>
+                    <th>@T("Quyền")</th><th>@T("Loại")</th>
+                    @foreach (var r in _items) { <th class="matrix-role" title="@T(r.Description)">@T(r.Name)<br /><small class="muted">@r.UserCount người</small></th> }
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var g in Permissions.All.GroupBy(p => p.Group))
+            {
+                <tr class="perm-group"><td colspan="@(_items.Count + 2)">@T(g.Key)</td></tr>
+                @foreach (var p in g)
+                {
+                    <tr>
+                        <td>@T(p.Name)</td>
+                        <td><small class="muted">@T(p.Action)</small></td>
+                        @foreach (var r in _items)
+                        {
+                            <td class="matrix-cell">
+                                <MudCheckBox T="bool" Value="r.Permissions.Contains(p.Code)" ValueChanged="v => Toggle(r, p.Code, v)" Disabled="@(r.Code == "ADMIN" || Busy)" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                             aria-label="@($"{r.Name}: {p.Name}")" />
+                            </td>
+                        }
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+</MudTabPanel>
+</MudTabs>
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
-    <TitleContent>Vai trò</TitleContent>
+    <TitleContent>@T("Vai trò")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="4"><MudTextField @bind-Value="_code" Label="Mã" Variant="Variant.Outlined" Disabled="_editing is not null" /></MudItem>
-            <MudItem xs="8"><MudTextField @bind-Value="_name" Label="Tên vai trò" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_desc" Label="Mô tả" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_code" Label="@T("Mã")" Variant="Variant.Outlined" Disabled="_editing is not null" /></MudItem>
+            <MudItem xs="8"><MudTextField @bind-Value="_name" Label="@T("Tên vai trò")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_desc" Label="@T("Mô tả")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
         @foreach (var g in Permissions.All.GroupBy(p => p.Group))
         {
-            <MudText Typo="Typo.subtitle2" Class="mt-3">@g.Key</MudText>
+            <MudText Typo="Typo.subtitle2" Class="mt-3">@T(g.Key)</MudText>
             <div class="checks">
                 @foreach (var p in g)
                 {
-                    <MudCheckBox T="bool" Value="_perms.Contains(p.Code)" ValueChanged="v => { if (v) _perms.Add(p.Code); else _perms.Remove(p.Code); }" Label="@p.Name" Dense="true" Color="Color.Primary" />
+                    <MudCheckBox T="bool" Value="_perms.Contains(p.Code)" ValueChanged="v => { if (v) _perms.Add(p.Code); else _perms.Remove(p.Code); }" Label="@T(p.Name)" Dense="true" Color="Color.Primary" />
                 }
             </div>
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="() => _open = false">Huỷ</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton>
+        <MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">@T("Lưu")</MudButton>
     </DialogActions>
 </MudDialog>
 @code {
@@ -69,6 +106,13 @@
     {
         var item = new RoleItem(_editing?.Id ?? Guid.Empty, _code, _name, _desc, false, _perms.ToList(), 0);
         if (await Run(() => Svc.SaveAsync(item), "Đã lưu vai trò")) { _open = false; await Reload(); }
+    }
+    private async Task Toggle(RoleItem r, string code, bool on)
+    {
+        var perms = r.Permissions.ToHashSet();
+        if (on) perms.Add(code); else perms.Remove(code);
+        var item = r with { Permissions = perms.ToList() };
+        if (await Run(() => Svc.SaveAsync(item), $"{(on ? "Đã cấp" : "Đã bỏ")} quyền cho {r.Name}")) await Reload();
     }
     private async Task Delete(RoleItem r) { if (await Confirm($"Xoá vai trò \"{r.Name}\"?", "Xoá") && await Run(() => Svc.DeleteAsync(r.Id), "Đã xoá")) await Reload(); }
 }

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223174629_Initial";
+    public override string LastMigrationId => "20261227114109_Reporting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -780,6 +780,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("created_by");
 
+                b.PrimitiveCollection<List<string>>("DeniedPermissions")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("denied_permissions");
+
                 b.Property<Guid?>("DepartmentId")
                     .HasColumnType("uuid")
                     .HasColumnName("department_id");
@@ -793,6 +798,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("employee_code");
+
+                b.PrimitiveCollection<List<string>>("ExtraPermissions")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("extra_permissions");
 
                 b.Property<int>("FailedLoginCount")
                     .HasColumnType("integer")
@@ -1481,6 +1491,51 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("settings", "core");
             });
 
+        modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserBuilding", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<Guid>("BuildingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("building_id");
+
+                b.HasKey("UserId", "BuildingId")
+                    .HasName("pk_user_buildings");
+
+                b.HasIndex("BuildingId")
+                    .HasDatabaseName("ix_user_buildings_building_id");
+
+                b.ToTable("user_buildings", "core");
+            });
+
+        modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserPreference", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Key")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("key");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("value");
+
+                b.HasKey("UserId", "Key")
+                    .HasName("pk_user_preferences");
+
+                b.ToTable("user_preferences", "core");
+            });
+
         modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserProject", b =>
             {
                 b.Property<Guid>("UserId")
@@ -2063,6 +2118,83 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("maintenance_plans", "ops");
             });
 
+        modelBuilder.Entity("ApartmentManager.Modules.Reports.ReportDefinition", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Chart")
+                    .HasColumnType("integer")
+                    .HasColumnName("chart");
+
+                b.Property<string>("ChartValues")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("chart_values");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("code");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid?>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<string>("Group")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("group");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("RequiredPermission")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("required_permission");
+
+                b.Property<string>("Sql")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("sql");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.HasKey("Id")
+                    .HasName("pk_definitions");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_definitions_code");
+
+                b.ToTable("definitions", "reports");
+            });
+
         modelBuilder.Entity("ApartmentManager.Modules.Residents.ApartmentMember", b =>
             {
                 b.Property<Guid>("Id")
@@ -2635,6 +2767,35 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Parent");
             });
 
+        modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserBuilding", b =>
+            {
+                b.HasOne("ApartmentManager.Modules.Core.Domain.Building", "Building")
+                    .WithMany()
+                    .HasForeignKey("BuildingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_buildings_building_building_id");
+
+                b.HasOne("ApartmentManager.Modules.Core.Domain.AppUser", null)
+                    .WithMany("Buildings")
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_buildings_users_user_id");
+
+                b.Navigation("Building");
+            });
+
+        modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserPreference", b =>
+            {
+                b.HasOne("ApartmentManager.Modules.Core.Domain.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_preferences_users_user_id");
+            });
+
         modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserProject", b =>
             {
                 b.HasOne("ApartmentManager.Modules.Core.Domain.Project", "Project")
@@ -2876,6 +3037,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.AppUser", b =>
             {
+                b.Navigation("Buildings");
+
                 b.Navigation("Projects");
 
                 b.Navigation("Roles");

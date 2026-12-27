@@ -1,7 +1,7 @@
 @inject UserAdminService Users
 <div>
-    <MudAutocomplete T="UserOption" @ref="_ac" Label="@Label" Value="null" ValueChanged="Add" SearchFunc="Search" ToStringFunc="@(u => u?.ToString())"
-                     Variant="Variant.Outlined" Dense="true" ResetValueOnEmptyText="true" CoerceText="false" MaxItems="50" HelperText="Gõ tên để thêm" />
+    <MudAutocomplete T="UserOption" @ref="_ac" Label="@T(Label)" Value="null" ValueChanged="Add" SearchFunc="Search" ToStringFunc="@(u => u?.ToString())"
+                     Variant="Variant.Outlined" Dense="true" ResetValueOnEmptyText="true" CoerceText="false" MaxItems="50" HelperText="@T("Gõ tên để thêm")" />
     <div class="chips">
         @foreach (var id in Values)
         {

@@ -20,6 +20,8 @@ namespace ApartmentManager.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? currentUser = null) : DbContext(options), IAppDb
 {
     private static readonly HashSet<string> SensitiveProps = ["PasswordHash", "SecurityStamp", "IdNumber"];
+    // Trường thay đổi mỗi lần đăng nhập / đổi dự án: đã có dòng nhật ký "Đăng nhập" riêng, không ghi thêm
+    private static readonly HashSet<string> NoiseProps = ["LastLoginAt", "FailedLoginCount", "LastProjectId"];
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -33,6 +35,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
         NoticesModel.Configure(mb);
         SecurityModel.Configure(mb);
         OperationsModel.Configure(mb);
+        ApartmentManager.Modules.Reports.ReportsModel.Configure(mb);
 
         // Id Guid v7 do ứng dụng sinh: khai báo "không tự sinh" để EF coi đối tượng con mới (thêm qua navigation) là Added, không phải Modified
         foreach (var et in mb.Model.GetEntityTypes())
@@ -74,7 +77,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ICurren
             foreach (var p in e.Properties)
             {
                 var name = p.Metadata.Name;
-                if (name is nameof(Entity.CreatedAt) or nameof(Entity.UpdatedAt) or nameof(Entity.CreatedBy) or nameof(Entity.UpdatedBy)) continue;
+                if (name is nameof(Entity.CreatedAt) or nameof(Entity.UpdatedAt) or nameof(Entity.CreatedBy) or nameof(Entity.UpdatedBy) || NoiseProps.Contains(name)) continue;
                 if (e.State == EntityState.Modified && !p.IsModified) continue;
                 if (e.State == EntityState.Modified && Equals(p.OriginalValue, p.CurrentValue)) continue;
                 var value = SensitiveProps.Contains(name) ? "***" : (e.State == EntityState.Deleted ? p.OriginalValue : p.CurrentValue);

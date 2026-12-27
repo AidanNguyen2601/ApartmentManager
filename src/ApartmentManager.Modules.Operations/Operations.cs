@@ -1,3 +1,4 @@
+using ApartmentManager.Modules.Core.Application;
 using ApartmentManager.Modules.Core.Domain;
 using ApartmentManager.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -102,6 +103,7 @@ public sealed class OperationsService(IAppDbFactory dbf, ICurrentUser me, IClock
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var q = db.Set<Asset>().AsNoTracking().Where(a => a.ProjectId == pid);
+        if (me.Buildings() is { } scope) q = q.Where(a => a.BuildingId == null || scope.Contains(a.BuildingId.Value));
         if (buildingId is { } b) q = q.Where(a => a.BuildingId == b);
         if (categoryId is { } c) q = q.Where(a => a.CategoryId == c);
         if (status is { } s) q = q.Where(a => a.Status == s);
@@ -118,7 +120,9 @@ public sealed class OperationsService(IAppDbFactory dbf, ICurrentUser me, IClock
         me.Require(Permissions.OpsManage);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        return await db.Set<Asset>().AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.ProjectId == pid, ct) ?? throw new NotFoundException("thiết bị");
+        var asset = await db.Set<Asset>().AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.ProjectId == pid, ct) ?? throw new NotFoundException("thiết bị");
+        me.EnsureBuilding(asset.BuildingId);
+        return asset;
     }
 
     public async Task<Guid> SaveAssetAsync(Asset m, CancellationToken ct = default)
@@ -131,7 +135,9 @@ public sealed class OperationsService(IAppDbFactory dbf, ICurrentUser me, IClock
         if (await db.Set<Asset>().AnyAsync(a => a.ProjectId == pid && a.Code == code && a.Id != m.Id, ct)) throw new ValidationException($"Mã {code} đã tồn tại.");
         if (m.BuildingId is { } b && !await db.Set<Building>().AnyAsync(x => x.Id == b && x.ProjectId == pid, ct)) throw new ValidationException("Toà nhà không thuộc dự án.");
         var e = await db.Set<Asset>().FirstOrDefaultAsync(a => a.Id == m.Id && a.ProjectId == pid, ct);
+        me.EnsureBuilding(m.BuildingId);
         if (e is null) { e = new Asset { ProjectId = pid }; db.Set<Asset>().Add(e); }
+        else me.EnsureBuilding(e.BuildingId);
         e.Code = code; e.Name = m.Name.Trim(); e.BuildingId = m.BuildingId; e.CategoryId = m.CategoryId; e.Location = TextUtil.Trim(m.Location);
         e.Manufacturer = TextUtil.Trim(m.Manufacturer); e.Model = TextUtil.Trim(m.Model); e.SerialNo = TextUtil.Trim(m.SerialNo); e.InstalledOn = m.InstalledOn;
         e.WarrantyUntil = m.WarrantyUntil; e.VendorId = m.VendorId; e.Status = m.Status; e.Note = TextUtil.Trim(m.Note);
@@ -146,6 +152,7 @@ public sealed class OperationsService(IAppDbFactory dbf, ICurrentUser me, IClock
         var today = clock.Today; var soon = today.AddDays(7);
         await using var db = dbf.Create();
         var q = db.Set<MaintenancePlan>().AsNoTracking().Where(p => p.Asset!.ProjectId == pid);
+        if (me.Buildings() is { } scope) q = q.Where(p => p.Asset!.BuildingId == null || scope.Contains(p.Asset.BuildingId.Value));
         if (assetId is { } a) q = q.Where(p => p.AssetId == a);
         if (dueOnly) q = q.Where(p => p.IsActive && p.NextDueOn <= soon);
         return await q.OrderBy(p => !p.IsActive).ThenBy(p => p.NextDueOn)
@@ -197,6 +204,7 @@ public sealed class OperationsService(IAppDbFactory dbf, ICurrentUser me, IClock
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var q = db.Set<MaintenanceLog>().AsNoTracking().Where(l => l.Asset!.ProjectId == pid);
+        if (me.Buildings() is { } scope) q = q.Where(l => l.Asset!.BuildingId == null || scope.Contains(l.Asset.BuildingId.Value));
         if (assetId is { } a) q = q.Where(l => l.AssetId == a);
         if (from is { } f) q = q.Where(l => l.PerformedOn >= f);
         if (to is { } t) q = q.Where(l => l.PerformedOn <= t);
@@ -228,16 +236,22 @@ internal sealed class MaintenanceDueJob(IAppDbFactory dbf, IClock clock, INotifi
     }
 }
 
-internal sealed class OperationsDashboard(IAppDbFactory dbf, IClock clock) : IDashboardContributor
+internal sealed class OperationsDashboard(IAppDbFactory dbf, IClock clock, ICurrentUser me) : IDashboardContributor
 {
     public async Task<IEnumerable<DashboardItem>> GetAsync(Guid projectId, CancellationToken ct)
     {
         var today = clock.Today; var soon = today.AddDays(7);
         await using var db = dbf.Create();
         var plans = db.Set<MaintenancePlan>().Where(p => p.IsActive && p.Asset!.ProjectId == projectId);
+        var assets = db.Set<Asset>().Where(a => a.ProjectId == projectId);
+        if (me.Buildings() is { } scope)
+        {
+            plans = plans.Where(p => p.Asset!.BuildingId == null || scope.Contains(p.Asset.BuildingId.Value));
+            assets = assets.Where(a => a.BuildingId == null || scope.Contains(a.BuildingId.Value));
+        }
         var overdue = await plans.CountAsync(p => p.NextDueOn < today, ct);
         var dueSoon = await plans.CountAsync(p => p.NextDueOn >= today && p.NextDueOn <= soon, ct);
-        var broken = await db.Set<Asset>().CountAsync(a => a.ProjectId == projectId && a.Status == AssetStatus.Broken, ct);
+        var broken = await assets.CountAsync(a => a.Status == AssetStatus.Broken, ct);
         return
         [
             new("ops", "Bảo trì quá hạn", overdue, "/operations/plans", overdue > 0 ? "error" : "info"),

@@ -23,13 +23,20 @@ public sealed class SeedOptions
 }
 
 /// <summary>Áp migration và tạo dữ liệu khởi tạo. Chạy lại nhiều lần an toàn (chỉ tạo khi chưa có).</summary>
-public sealed class DataSeeder(DbContextOptions<AppDbContext> options, IPasswordHasher hasher, IOptions<SeedOptions> seed, ILogger<DataSeeder> log)
+public sealed partial class DataSeeder(DbContextOptions<AppDbContext> options, IPasswordHasher hasher, IOptions<SeedOptions> seed, ILogger<DataSeeder> log,
+    ApartmentManager.Modules.Reports.ReportDatabase reportDb)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
         await using var db = new AppDbContext(options);
         await db.Database.MigrateAsync(ct);
-        if (await db.Set<AppRole>().AnyAsync(ct)) return;
+        await EnsureReportAccountAsync(db, ct);
+        if (await db.Set<AppRole>().AnyAsync(ct))
+        {
+            await UpgradePermissionsAsync(db, ct);
+            if (seed.Value.Demo) await TopUpDemoAsync(db, ct);
+            return;
+        }
 
         log.LogInformation("Khởi tạo dữ liệu ban đầu...");
         var roles = SeedRoles(db);
@@ -39,7 +46,12 @@ public sealed class DataSeeder(DbContextOptions<AppDbContext> options, IPassword
         SeedCatalogs(db);
         await db.SaveChangesAsync(ct);
 
-        if (seed.Value.Demo) await SeedDemoAsync(db, roles, admin, ct);
+        await MarkAllSplitsAsync(db, ct); // vai trò mới tạo đã theo bộ quyền hiện tại
+        if (seed.Value.Demo)
+        {
+            await SeedDemoAsync(db, roles, admin, ct);
+            await TopUpDemoAsync(db, ct);
+        }
         log.LogInformation("Đã khởi tạo dữ liệu. Đăng nhập: admin / (Seed:AdminPassword)");
     }
 
@@ -50,11 +62,11 @@ public sealed class DataSeeder(DbContextOptions<AppDbContext> options, IPassword
         {
             R("ADMIN", "Quản trị hệ thống", "Toàn quyền, mọi dự án", P.All.Select(x => x.Code).ToArray()),
             R("TRUONGBQL", "Trưởng ban quản lý", "Điều hành toàn bộ nghiệp vụ dự án được giao",
-                P.ProjectManage, P.ResidentView, P.ResidentManage, P.VehicleManage, P.BillingView, P.BillingManage, P.BillingCollect, P.MeterRecord,
-                P.TicketView, P.TicketManage, P.TicketHandle, P.AmenityManage, P.NoticeManage, P.SecurityDesk, P.OpsManage),
-            R("KETOAN", "Kế toán", "Bảng giá, lập hoá đơn, thu phí, công nợ", P.BillingView, P.BillingManage, P.BillingCollect, P.MeterRecord, P.ResidentView),
-            R("CSKH", "Chăm sóc khách hàng / Lễ tân", "Hồ sơ cư dân, phản ánh, tiện ích, thông báo",
-                P.ResidentView, P.ResidentManage, P.VehicleManage, P.TicketView, P.TicketManage, P.AmenityManage, P.NoticeManage, P.SecurityDesk, P.BillingView),
+                P.ProjectManage, P.CatalogManage, P.ResidentView, P.ResidentManage, P.ResidentDelete, P.VehicleManage, P.BillingView, P.BillingManage, P.BillingIssue, P.BillingCollect, P.MeterRecord, P.ReportExport,
+                P.TicketView, P.TicketManage, P.TicketHandle, P.AmenityManage, P.AmenityApprove, P.NoticeManage, P.NoticePublish, P.SecurityDesk, P.OpsManage),
+            R("KETOAN", "Kế toán", "Bảng giá, lập hoá đơn nháp, thu phí, công nợ (phát hành do Trưởng BQL duyệt)", P.BillingView, P.BillingManage, P.BillingCollect, P.MeterRecord, P.ResidentView, P.ReportExport),
+            R("CSKH", "Chăm sóc khách hàng / Lễ tân", "Hồ sơ cư dân, phản ánh, tiện ích, soạn thông báo (Trưởng BQL đăng)",
+                P.ResidentView, P.ResidentManage, P.VehicleManage, P.TicketView, P.TicketManage, P.AmenityManage, P.AmenityApprove, P.NoticeManage, P.SecurityDesk, P.BillingView),
             R("KYTHUAT", "Kỹ thuật", "Xử lý phản ánh, bảo trì thiết bị, ghi chỉ số", P.TicketView, P.TicketHandle, P.OpsManage, P.MeterRecord),
             R("BAOVE", "Bảo vệ", "Kiểm soát khách ra vào, nhận bưu phẩm", P.SecurityDesk),
         };

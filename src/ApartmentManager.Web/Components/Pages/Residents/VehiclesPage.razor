@@ -1,4 +1,4 @@
 @page "/vehicles"
 @inherits AppPage
-<PageTitle2 Title="Phương tiện" Subtitle="Xe đăng ký gửi tại dự án — dùng để tính phí gửi xe hằng tháng và đối chiếu thẻ xe" />
+<PageTitle2 Title="@T("Phương tiện")" Subtitle="@T("Xe đăng ký gửi tại dự án — dùng để tính phí gửi xe hằng tháng và đối chiếu thẻ xe")" />
 <MudPaper Outlined="true" Class="pa-3">@if (Me.ProjectId is not null) { <VehicleTable /> }</MudPaper>

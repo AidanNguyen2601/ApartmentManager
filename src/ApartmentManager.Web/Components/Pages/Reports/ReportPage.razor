@@ -1,0 +1,24 @@
+@page "/reports/{Code}"
+@inherits AppPage
+@inject ReportService Svc
+@if (_r is null && _loaded) { <Empty Text="@T("Không tìm thấy báo cáo hoặc bạn không có quyền xem.")" /> return; }
+@if (_r is not null)
+{
+    <PageTitle2 Title="@_r.Name" Subtitle="@_r.Description">
+        <Actions>
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/reports">@T("Danh sách báo cáo")</MudButton>
+            @if (!_r.IsStandard && Can(Permissions.ReportDesign)) { <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit" Href="@($"/reports/designer?id={_r.Id}")">@T("Sửa báo cáo")</MudButton> }
+        </Actions>
+    </PageTitle2>
+    <MudPaper Outlined="true" Class="pa-3"><ReportView Report="_r" /></MudPaper>
+}
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    private ReportInfo? _r;
+    private bool _loaded;
+    protected override async Task OnParametersSetAsync()
+    {
+        _r = Me.ProjectId is null ? null : await Load(() => Svc.GetAsync(Code));
+        _loaded = true;
+    }
+}

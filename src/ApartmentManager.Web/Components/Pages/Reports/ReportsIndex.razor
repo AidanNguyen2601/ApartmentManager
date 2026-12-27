@@ -1,0 +1,52 @@
+@page "/reports"
+@inherits AppPage
+@inject ReportService Svc
+<PageTitle2 Title="@T("Báo cáo")" Subtitle="@T("Báo cáo chuẩn của hệ thống và báo cáo do quản trị viên tạo. Số liệu theo dự án (và toà) bạn đang làm việc.")">
+    <Actions>
+        @if (Can(Permissions.ReportDesign)) { <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Code" Href="/reports/designer">@T("Thiết kế báo cáo động")</MudButton> }
+    </Actions>
+</PageTitle2>
+@if (_items is null) { <MudProgressLinear Indeterminate="true" /> }
+else if (_items.Count == 0) { <Empty Text="@T("Bạn chưa được cấp quyền xem báo cáo nào.")" /> }
+else
+{
+    <MudTextField T="string" @bind-Value="_q" Immediate="true" Placeholder="@T("Tìm báo cáo")" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" Class="search-wide mb-3" />
+    @foreach (var g in Filtered.GroupBy(r => r.Group))
+    {
+        <div class="section-label mt-2">@T(g.Key).ToUpperInvariant() <small class="muted">@g.Count()</small></div>
+        <div class="report-cards">
+            @foreach (var r in g)
+            {
+                <a class="report-card" href="@($"/reports/{r.Code}")">
+                    <MudIcon Icon="@Icon(r)" Class="report-card-icon" />
+                    <div>
+                        <div class="report-card-title">@T(r.Name) @if (!r.IsStandard) { <StatusChip Text="@T("Tự tạo")" Color="Color.Info" /> }</div>
+                        <div class="report-card-desc">@T(r.Description)</div>
+                        @if (r.Params.Count > 0) { <div class="report-card-meta">Lọc theo: @string.Join(", ", r.Params.Select(p => T(p.Label).ToLowerInvariant()))</div> }
+                    </div>
+                </a>
+            }
+        </div>
+    }
+}
+@code {
+    private List<ReportInfo>? _items;
+    private string? _q;
+    private IEnumerable<ReportInfo> Filtered => string.IsNullOrWhiteSpace(_q) ? _items ?? [] :
+        (_items ?? []).Where(r => TextUtil.Normalize(r.Name + " " + r.Description).Contains(TextUtil.Normalize(_q)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is null) { _items = []; return; }
+        _items = await Load(() => Svc.ListAsync()) ?? [];
+    }
+
+    private static string Icon(ReportInfo r) => r.Chart switch
+    {
+        ChartKind.Line => Icons.Material.Outlined.ShowChart,
+        ChartKind.Bar => Icons.Material.Outlined.BarChart,
+        ChartKind.Pie => Icons.Material.Outlined.Segment,
+        _ => Icons.Material.Outlined.TableChart
+    };
+}

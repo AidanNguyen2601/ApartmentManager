@@ -30,6 +30,12 @@ public class AppUser : Entity
     /// <summary>Tăng khi đổi mật khẩu / khoá tài khoản để vô hiệu phiên đăng nhập cũ.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public int SecurityStamp { get; set; }
     public List<UserRole> Roles { get; set; } = [];
+    /// <summary>Quyền cấp thêm riêng cho người này (ngoài quyền của vai trò).</summary>
+    public List<string> ExtraPermissions { get; set; } = [];
+    /// <summary>Quyền bị chặn riêng cho người này (kể cả khi vai trò có).</summary>
+    public List<string> DeniedPermissions { get; set; } = [];
+    /// <summary>Toà nhà được phân công. Trong một dự án: không phân công toà nào = làm việc với mọi toà của dự án.</summary>
+    public List<UserBuilding> Buildings { get; set; } = [];
 }
 
 public class AppRole : Entity
@@ -39,6 +45,14 @@ public class AppRole : Entity
     public string? Description { get; set; }
     public bool IsSystem { get; set; }
     public List<string> Permissions { get; set; } = [];
+}
+
+/// <summary>Giới hạn vùng dữ liệu: nhân viên chỉ làm việc với các toà này (trong dự án của toà).</summary>
+public class UserBuilding
+{
+    public Guid UserId { get; set; }
+    public Guid BuildingId { get; set; }
+    public Building? Building { get; set; }
 }
 
 /// <summary>Nhân viên được phân công làm việc ở dự án nào.</summary>
@@ -79,6 +93,34 @@ public class Attachment : Entity
     public string StorageKey { get; set; } = "";
     /// <summary>Phân loại trong đối tượng, ví dụ: "main" (bản chính), "draft", "minutes", "cover".</summary>
     public string? Category { get; set; }
+}
+
+/// <summary>Cấu hình riêng của từng người dùng (giao diện, bố cục lưới...), lưu dạng JSON theo khoá.</summary>
+[NotAudited]
+public class UserPreference
+{
+    public Guid UserId { get; set; }
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "{}";
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>Loại thao tác trong nhật ký: thay đổi dữ liệu (tự ghi khi lưu) và phiên đăng nhập.</summary>
+public static class AuditActions
+{
+    public const string Added = "Added";
+    public const string Modified = "Modified";
+    public const string Deleted = "Deleted";
+    public const string Login = "Login";
+    public const string LoginFailed = "LoginFailed";
+    public const string Logout = "Logout";
+
+    public static string Text(string action) => action switch
+    {
+        Added => "Thêm", Modified => "Sửa", Deleted => "Xoá",
+        Login => "Đăng nhập", LoginFailed => "Đăng nhập sai", Logout => "Đăng xuất",
+        _ => action
+    };
 }
 
 [NotAudited]

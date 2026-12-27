@@ -47,7 +47,7 @@ public sealed class CatalogService(IAppDbFactory dbf, ICurrentUser me)
 
     public async Task SaveDepartmentAsync(Department m, CancellationToken ct = default)
     {
-        me.Require(Permissions.ProjectManage);
+        me.Require(Permissions.CatalogManage);
         new Guard().NotEmpty(m.Code, "Code", "Mã").NotEmpty(m.Name, "Name", "Tên").ThrowIfInvalid();
         await using var db = dbf.Create();
         if (await db.Set<Department>().AnyAsync(x => x.Code == m.Code.Trim() && x.Id != m.Id, ct)) throw new ValidationException("Mã phòng ban đã tồn tại.");
@@ -81,7 +81,7 @@ public sealed class CatalogService(IAppDbFactory dbf, ICurrentUser me)
 
     public async Task SavePositionAsync(Position m, CancellationToken ct = default)
     {
-        me.Require(Permissions.ProjectManage);
+        me.Require(Permissions.CatalogManage);
         new Guard().NotEmpty(m.Code, "Code", "Mã").NotEmpty(m.Name, "Name", "Tên").ThrowIfInvalid();
         await using var db = dbf.Create();
         if (await db.Set<Position>().AnyAsync(x => x.Code == m.Code.Trim() && x.Id != m.Id, ct)) throw new ValidationException("Mã chức vụ đã tồn tại.");
@@ -101,7 +101,7 @@ public sealed class CatalogService(IAppDbFactory dbf, ICurrentUser me)
 
     public async Task SaveItemAsync(CatalogItem m, CancellationToken ct = default)
     {
-        me.Require(Permissions.ProjectManage);
+        me.Require(Permissions.CatalogManage);
         new Guard().NotEmpty(m.Code, "Code", "Mã").NotEmpty(m.Name, "Name", "Tên").ThrowIfInvalid();
         await using var db = dbf.Create();
         if (await db.Set<CatalogItem>().AnyAsync(x => x.Category == m.Category && x.Code == m.Code.Trim() && x.Id != m.Id, ct))
@@ -134,7 +134,7 @@ public sealed class CatalogService(IAppDbFactory dbf, ICurrentUser me)
 
     public async Task SavePartnerAsync(Partner m, CancellationToken ct = default)
     {
-        me.Require(Permissions.ProjectManage);
+        me.Require(Permissions.CatalogManage);
         new Guard().NotEmpty(m.Code, "Code", "Mã").NotEmpty(m.Name, "Name", "Tên đối tác")
             .Require(m.TaxCode is null || System.Text.RegularExpressions.Regex.IsMatch(m.TaxCode.Trim(), @"^\d{10}(-\d{3})?$"), "TaxCode", "Mã số thuế gồm 10 số (hoặc 10 số-3 số).")
             .ThrowIfInvalid();
@@ -151,7 +151,7 @@ public sealed class CatalogService(IAppDbFactory dbf, ICurrentUser me)
     // ---------- Xoá chung ----------
     public async Task DeleteAsync<T>(Guid id, CancellationToken ct = default) where T : Entity
     {
-        me.Require(Permissions.ProjectManage);
+        me.Require(Permissions.CatalogManage);
         await using var db = dbf.Create();
         var e = await db.Set<T>().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("bản ghi");
         db.Set<T>().Remove(e);

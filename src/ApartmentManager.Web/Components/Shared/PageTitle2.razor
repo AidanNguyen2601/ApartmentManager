@@ -1,12 +1,16 @@
-@* Tiêu đề trang + nút thao tác bên phải *@
-<PageTitle>@Title · Quản lý chung cư</PageTitle>
+@* Tiêu đề trang + nút thao tác bên phải; tự dịch theo ngôn ngữ giao diện; nút ? mở hướng dẫn của màn hình *@
+@inject NavigationManager Nav
+<PageTitle>@T(Title) · @T("Quản lý chung cư")</PageTitle>
 <div class="page-head">
     <div>
-        @if (Crumb is not null) { <div class="crumb">@Crumb</div> }
-        <MudText Typo="Typo.h5" Class="page-title">@Title</MudText>
-        @if (Subtitle is not null) { <MudText Typo="Typo.body2" Class="muted">@Subtitle</MudText> }
+        @if (Crumb is not null) { <div class="crumb">@T(Crumb)</div> }
+        <MudText Typo="Typo.h5" Class="page-title">@T(Title)</MudText>
+        @if (Subtitle is not null) { <MudText Typo="Typo.body2" Class="muted">@T(Subtitle)</MudText> }
     </div>
-    <div class="page-actions">@Actions</div>
+    <div class="page-actions">
+        @Actions
+        @if (_helpKey is not null) { <MudIconButton Icon="@Icons.Material.Outlined.HelpOutline" Href="@($"/help#{_helpKey}")" aria-label="@T("Hướng dẫn màn hình này")" title="@T("Hướng dẫn màn hình này")" Class="page-help" /> }
+    </div>
 </div>
 
 @code {
@@ -14,4 +18,13 @@
     [Parameter] public string? Subtitle { get; set; }
     [Parameter] public string? Crumb { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>Mục hướng dẫn (/help#mã). Mặc định suy ra từ đường dẫn trang.</summary>
+    [Parameter] public string? HelpKey { get; set; }
+    private string? _helpKey;
+
+    protected override void OnParametersSet()
+    {
+        var key = HelpKey ?? ApartmentManager.Web.Help.HelpContent.KeyForPath(Nav.ToBaseRelativePath(Nav.Uri));
+        _helpKey = key != "help" && ApartmentManager.Web.Help.HelpContent.Has(Lang, key) ? key : null;
+    }
 }

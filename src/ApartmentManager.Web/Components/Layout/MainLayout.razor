@@ -3,24 +3,33 @@
 @inject ICurrentUser Me
 @inject MyNotifications Notifications
 @inject UiState Ui
+@inject UserUi Look
 @inject NavigationManager Nav
 @inject ProjectService Projects
+@inject IJSRuntime JS
 
-<MudThemeProvider Theme="Theme" />
+<MudThemeProvider Theme="Look.Theme" IsDarkMode="Look.IsDark" />
 <MudPopoverProvider />
 <MudDialogProvider CloseButton="true" />
 <MudSnackbarProvider />
+<style>html { font-size: @UiOptions.RootFontSize(S.Size); }</style>
 
-<MudLayout>
+@if (!Look.Loaded) { return; }
+<MudLayout Class="@RootClass">
     <MudAppBar Elevation="0" Class="appbar" Dense="true">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawer = !_drawer" />
-        <a href="/" class="brand"><span class="brand-mark">C</span><span>Quản lý chung cư</span></a>
+        @if (Vertical)
+        {
+            <MudTooltip Text="@T("Thu nhỏ / mở rộng menu (Alt+Shift+M)")">
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleMini" aria-label="@T("Thu nhỏ hoặc mở rộng menu")" />
+            </MudTooltip>
+        }
+        <a href="/" class="brand"><span class="brand-mark">C</span><span>@T("Quản lý chung cư")</span></a>
         @if (_projects.Count > 0)
         {
             <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Class="ml-4 project-switch">
                 <ActivatorContent>
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Inherit" StartIcon="@Icons.Material.Outlined.Apartment" EndIcon="@Icons.Material.Filled.ArrowDropDown">
-                        @(_current?.Name ?? "Chọn dự án")
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Inherit" StartIcon="@Icons.Material.Outlined.Apartment" EndIcon="@Icons.Material.Filled.ArrowDropDown" OnClick="e => context.ToggleAsync(e)">
+                        @(_current?.Name ?? T("Chọn dự án"))
                     </MudButton>
                 </ActivatorContent>
                 <ChildContent>
@@ -28,92 +37,96 @@
                     {
                         <MudMenuItem Icon="@(p.Id == Me.ProjectId ? Icons.Material.Filled.CheckCircle : Icons.Material.Outlined.Circle)"
                                      Href="@($"/account/project/{p.Id}?returnUrl={Uri.EscapeDataString("/")}")" ForceLoad="true">
-                            @p.Name <span class="muted"> · @p.Apartments căn</span>
+                            @p.Name <span class="muted"> · @T("{0} căn", p.Apartments)</span>
                         </MudMenuItem>
                     }
                 </ChildContent>
             </MudMenu>
         }
         <MudSpacer />
-        <MudTooltip Text="Thông báo">
+        <MudTooltip Text="@T("Đổi ngôn ngữ")">
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" Size="Size.Small" OnClick="@(() => Nav.NavigateTo(CultureUrl(IsEnglish ? "vi" : "en"), forceLoad: true))" Class="lang-btn" aria-label="@T("Đổi ngôn ngữ")">@(IsEnglish ? "VI" : "EN")</MudButton>
+        </MudTooltip>
+        <MudTooltip Text="@(Look.IsDark ? T("Chuyển giao diện sáng (Alt+Shift+D)") : T("Chuyển giao diện tối (Alt+Shift+D)"))">
+            <MudIconButton Icon="@(Look.IsDark ? Icons.Material.Outlined.LightMode : Icons.Material.Outlined.DarkMode)" Color="Color.Inherit" OnClick="ToggleDark" aria-label="@T("Đổi sáng tối")" />
+        </MudTooltip>
+        <MudTooltip Text="@T("Tuỳ chỉnh giao diện")">
+            <MudIconButton Icon="@Icons.Material.Outlined.Palette" Color="Color.Inherit" OnClick="() => _settingsOpen = true" aria-label="@T("Tuỳ chỉnh giao diện")" />
+        </MudTooltip>
+        <MudTooltip Text="@T("Thông báo")">
             <MudBadge Content="_unread" Visible="_unread > 0" Color="Color.Error" Overlap="true" Bordered="true">
-                <MudIconButton Icon="@Icons.Material.Outlined.Notifications" Color="Color.Inherit" Href="/notifications" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Notifications" Color="Color.Inherit" Href="/notifications" aria-label="@T("Thông báo")" />
             </MudBadge>
         </MudTooltip>
         <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="ml-2">
             <ActivatorContent>
-                <MudAvatar Size="Size.Small" Color="Color.Secondary">@Fmt.Initials(Me.FullName ?? "?")</MudAvatar>
-                <span class="user-name">@Me.FullName</span>
+                <button type="button" class="user-btn" @onclick="e => context.ToggleAsync(e)" aria-label="@T("Tài khoản của tôi")">
+                    <MudAvatar Size="Size.Small" Color="Color.Secondary">@Fmt.Initials(Me.FullName ?? "?")</MudAvatar>
+                    <span class="user-name">@Me.FullName</span>
+                </button>
             </ActivatorContent>
             <ChildContent>
-                <MudMenuItem Icon="@Icons.Material.Outlined.Person" Href="/profile">Hồ sơ & mật khẩu</MudMenuItem>
-                <MudMenuItem Icon="@Icons.Material.Outlined.Logout" Href="/account/logout" ForceLoad="true">Đăng xuất</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Outlined.Person" Href="/profile">@T("Hồ sơ & mật khẩu")</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Outlined.Palette" OnClick="() => _settingsOpen = true">@T("Tuỳ chỉnh giao diện")</MudMenuItem>
+                <MudMenuItem Icon="@Icons.Material.Outlined.Logout" Href="/account/logout" ForceLoad="true">@T("Đăng xuất")</MudMenuItem>
             </ChildContent>
         </MudMenu>
     </MudAppBar>
 
-    <MudDrawer @bind-Open="_drawer" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive" Class="drawer">
-        <MudNavMenu Dense="true" Class="nav">
-            <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Dashboard">Tổng quan</MudNavLink>
-            @if (Any(Permissions.ResidentView, Permissions.ProjectManage))
+    @if (Vertical)
+    {
+        <MudDrawer Open="!S.MenuMini" OpenChanged="v => SetMini(!v)" Anchor="@(S.Menu == MenuPosition.Right ? Anchor.End : Anchor.Start)"
+                   ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Mini" Class="drawer">
+            @if (!S.MenuMini)
             {
-                <div class="nav-section">CƯ DÂN</div>
-                <MudNavLink Href="/apartments" Icon="@Icons.Material.Outlined.MeetingRoom">Căn hộ</MudNavLink>
-                @if (Me.HasPermission(Permissions.ResidentView))
+                <div class="nav-tools">
+                    <MudTooltip Text="@T("Mở rộng tất cả (Alt+Shift+E)")"><MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.UnfoldMore" OnClick="ExpandAll" aria-label="@T("Mở rộng tất cả nhóm menu")" /></MudTooltip>
+                    <MudTooltip Text="@T("Thu gọn tất cả (Alt+Shift+C)")"><MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.UnfoldLess" OnClick="CollapseAll" aria-label="@T("Thu gọn tất cả nhóm menu")" /></MudTooltip>
+                    <MudTooltip Text="@T("Thu nhỏ menu (Alt+Shift+M)")"><MudIconButton Size="Size.Small" Icon="@(S.Menu == MenuPosition.Right ? Icons.Material.Filled.KeyboardDoubleArrowRight : Icons.Material.Filled.KeyboardDoubleArrowLeft)" OnClick="ToggleMini" aria-label="@T("Thu nhỏ menu")" /></MudTooltip>
+                </div>
+            }
+            <MudNavMenu Dense="true" Class="nav">
+                <MudNavLink Href="@NavModel.Home.Href" Match="NavLinkMatch.All" Icon="@NavModel.Home.Icon">@T(NavModel.Home.Title)</MudNavLink>
+                @foreach (var g in _groups)
                 {
-                    <MudNavLink Href="/residents" Icon="@Icons.Material.Outlined.People">Cư dân</MudNavLink>
-                    <MudNavLink Href="/vehicles" Icon="@Icons.Material.Outlined.TwoWheeler">Phương tiện</MudNavLink>
+                    <MudNavGroup Title="@T(g.Title)" Icon="@g.Icon" Expanded="@(!S.CollapsedGroups.Contains(g.Key))" ExpandedChanged="v => SetGroup(g.Key, v)">
+                        @foreach (var i in g.Items)
+                        {
+                            <MudNavLink Href="@i.Href" Match="@(i.ExactMatch ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@i.Icon">@T(i.Title)</MudNavLink>
+                        }
+                    </MudNavGroup>
                 }
-            }
-            @if (Any(Permissions.BillingView, Permissions.MeterRecord))
-            {
-                <div class="nav-section">PHÍ & HOÁ ĐƠN</div>
-                @if (Me.HasPermission(Permissions.BillingView)) { <MudNavLink Href="/billing" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.CalendarMonth">Kỳ phí</MudNavLink> }
-                @if (Me.HasPermission(Permissions.MeterRecord)) { <MudNavLink Href="/billing/meters" Icon="@Icons.Material.Outlined.WaterDrop">Ghi chỉ số</MudNavLink> }
-                @if (Me.HasPermission(Permissions.BillingView))
-                {
-                    <MudNavLink Href="/billing/invoices" Icon="@Icons.Material.Outlined.ReceiptLong">Hoá đơn</MudNavLink>
-                    <MudNavLink Href="/billing/payments" Icon="@Icons.Material.Outlined.Payments">Thanh toán</MudNavLink>
-                    <MudNavLink Href="/billing/debts" Icon="@Icons.Material.Outlined.AccountBalanceWallet">Công nợ</MudNavLink>
-                    <MudNavLink Href="/billing/schedule" Icon="@Icons.Material.Outlined.PriceChange">Bảng giá</MudNavLink>
-                }
-            }
-            @if (Any(Permissions.TicketView, Permissions.AmenityManage, Permissions.NoticeManage))
-            {
-                <div class="nav-section">DỊCH VỤ CƯ DÂN</div>
-                @if (Me.HasPermission(Permissions.TicketView)) { <MudNavLink Href="/tickets" Icon="@Icons.Material.Outlined.SupportAgent">Phản ánh - Yêu cầu</MudNavLink> }
-                @if (Me.HasPermission(Permissions.AmenityManage)) { <MudNavLink Href="/amenities" Icon="@Icons.Material.Outlined.Pool">Tiện ích & đặt chỗ</MudNavLink> }
-                @if (Me.HasPermission(Permissions.NoticeManage)) { <MudNavLink Href="/notices" Icon="@Icons.Material.Outlined.Campaign">Thông báo cư dân</MudNavLink> }
-            }
-            @if (Me.HasPermission(Permissions.SecurityDesk))
-            {
-                <div class="nav-section">AN NINH</div>
-                <MudNavLink Href="/security/visits" Icon="@Icons.Material.Outlined.Badge">Khách ra vào</MudNavLink>
-                <MudNavLink Href="/security/parcels" Icon="@Icons.Material.Outlined.Inventory2">Bưu phẩm</MudNavLink>
-            }
-            @if (Me.HasPermission(Permissions.OpsManage))
-            {
-                <div class="nav-section">VẬN HÀNH</div>
-                <MudNavLink Href="/operations" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.Elevator">Thiết bị</MudNavLink>
-                <MudNavLink Href="/operations/plans" Icon="@Icons.Material.Outlined.EventRepeat">Lịch bảo trì</MudNavLink>
-            }
-            <div class="nav-section">THIẾT LẬP</div>
-            @if (Me.HasPermission(Permissions.ProjectManage)) { <MudNavLink Href="/projects" Icon="@Icons.Material.Outlined.Apartment">Dự án & toà nhà</MudNavLink> }
-            <MudNavLink Href="/catalog" Icon="@Icons.Material.Outlined.ListAlt">Danh mục</MudNavLink>
-            @if (Any(Permissions.AdminUsers, Permissions.AdminRoles, Permissions.AdminAudit))
-            {
-                @if (Me.HasPermission(Permissions.AdminUsers)) { <MudNavLink Href="/admin/users" Icon="@Icons.Material.Outlined.ManageAccounts">Nhân viên BQL</MudNavLink> }
-                @if (Me.HasPermission(Permissions.AdminRoles)) { <MudNavLink Href="/admin/roles" Icon="@Icons.Material.Outlined.AdminPanelSettings">Vai trò & quyền</MudNavLink> }
-                @if (Me.HasPermission(Permissions.AdminAudit)) { <MudNavLink Href="/admin/audit" Icon="@Icons.Material.Outlined.History">Nhật ký hệ thống</MudNavLink> }
-            }
-        </MudNavMenu>
+            </MudNavMenu>
+        </MudDrawer>
+    }
+
+    <MudDrawer @bind-Open="_settingsOpen" Anchor="Anchor.End" Variant="DrawerVariant.Temporary" Elevation="2" Width="340px">
+        <AppearancePanel OnClose="() => _settingsOpen = false" />
     </MudDrawer>
 
     <MudMainContent>
+        @if (!Vertical)
+        {
+            <nav class="hnav @(S.Menu == MenuPosition.Bottom ? "hnav-bottom" : "hnav-top")" aria-label="@T("Menu chính")">
+                <MudButton Href="/" Variant="Variant.Text" StartIcon="@NavModel.Home.Icon" Size="Size.Small" Class="hnav-btn">@T(NavModel.Home.Title)</MudButton>
+                @foreach (var g in _groups)
+                {
+                    <MudMenu AnchorOrigin="@(S.Menu == MenuPosition.Bottom ? Origin.TopLeft : Origin.BottomLeft)"
+                             TransformOrigin="@(S.Menu == MenuPosition.Bottom ? Origin.BottomLeft : Origin.TopLeft)">
+                        <ActivatorContent>
+                            <MudButton Variant="Variant.Text" OnClick="e => context.ToggleAsync(e)" StartIcon="@g.Icon" EndIcon="@(S.Menu == MenuPosition.Bottom ? Icons.Material.Filled.ArrowDropUp : Icons.Material.Filled.ArrowDropDown)" Size="Size.Small" Class="hnav-btn">@T(g.Title)</MudButton>
+                        </ActivatorContent>
+                        <ChildContent>
+                            @foreach (var i in g.Items) { <MudMenuItem Href="@i.Href" Icon="@i.Icon">@T(i.Title)</MudMenuItem> }
+                        </ChildContent>
+                    </MudMenu>
+                }
+            </nav>
+        }
         <div class="content">
             @if (Me.ProjectId is null && _loaded)
             {
-                <MudAlert Severity="Severity.Warning" Class="mb-3">Tài khoản chưa được phân công dự án nào. Liên hệ quản trị hệ thống.</MudAlert>
+                <MudAlert Severity="Severity.Warning" Class="mb-3">@T("Tài khoản chưa được phân công dự án nào. Liên hệ quản trị hệ thống.")</MudAlert>
             }
             @Body
         </div>
@@ -121,39 +134,75 @@
 </MudLayout>
 
 @code {
-    private bool _drawer = true;
     private int _unread;
     private Timer? _timer;
-
-    private static readonly MudTheme Theme = new()
-    {
-        PaletteLight = new PaletteLight
-        {
-            Primary = "#1565C0", Secondary = "#00897B", Tertiary = "#E65100",
-            AppbarBackground = "#0D3B66", AppbarText = "#FFFFFF",
-            Background = "#F4F6F9", Surface = "#FFFFFF", DrawerBackground = "#FFFFFF",
-            TextPrimary = "#1F2937", TextSecondary = "#5B6472", Divider = "#E3E7ED", LinesDefault = "#E3E7ED"
-        },
-        Typography = new Typography
-        {
-            Default = new DefaultTypography { FontFamily = ["Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"], FontSize = ".875rem" }
-        },
-        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "6px", DrawerWidthLeft = "250px" }
-    };
-
+    private bool _settingsOpen;
+    private List<NavGroup> _groups = [];
     private List<ProjectItem> _projects = [];
     private ProjectItem? _current;
     private bool _loaded;
-    private bool Any(params string[] perms) => perms.Any(Me.HasPermission);
+    private DotNetObjectReference<MainLayout>? _ref;
+
+    private UiSettings S => Look.Settings;
+    private bool Vertical => S.Menu is MenuPosition.Left or MenuPosition.Right;
+    private string RootClass => $"menu-{S.Menu.ToString().ToLowerInvariant()}{(Look.IsDark ? " am-dark" : "")}";
 
     protected override async Task OnInitializedAsync()
     {
+        await Look.LoadAsync();
+        Look.Changed += OnLookChanged;
         Ui.Changed += OnUiChanged;
         Nav.LocationChanged += OnLocationChanged;
+        _groups = NavModel.For(Me);
         await RefreshUnread();
         try { _projects = await Projects.MyProjectsAsync(); _current = _projects.FirstOrDefault(p => p.Id == Me.ProjectId); } catch { /* chưa phân công */ }
         _loaded = true;
         _timer = new Timer(async _ => { await RefreshUnread(); await InvokeAsync(StateHasChanged); }, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _ref = DotNetObjectReference.Create(this);
+        try
+        {
+            // Ngôn ngữ đã lưu cho tài khoản khác với trình duyệt đang dùng (đăng nhập máy mới) → đồng bộ
+            if (S.Language is { } saved && saved != Lang) { Nav.NavigateTo(CultureUrl(saved), forceLoad: true); return; }
+            await JS.InvokeVoidAsync("am.registerShortcuts", _ref);
+            Look.NotifySystemDark(await JS.InvokeAsync<bool>("am.watchSystemDark", _ref));
+        }
+        catch (JSDisconnectedException) { /* trình duyệt đã đóng */ }
+    }
+
+    [JSInvokable]
+    public Task OnShortcut(string key)
+    {
+        Func<Task>? action = key switch
+        {
+            "M" => ToggleMini,
+            "E" => ExpandAll,
+            "C" => CollapseAll,
+            "D" => ToggleDark,
+            _ => null
+        };
+        return action is null ? Task.CompletedTask : InvokeAsync(action);
+    }
+
+    [JSInvokable]
+    public Task OnSystemDark(bool dark) => InvokeAsync(() => Look.NotifySystemDark(dark));
+
+    private string CultureUrl(string lang) => $"/account/culture?lang={lang}&returnUrl={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}";
+
+    private Task ToggleMini() => Vertical ? SetMini(!S.MenuMini) : Task.CompletedTask;
+    private Task SetMini(bool mini) => mini == S.MenuMini ? Task.CompletedTask : Look.UpdateAsync(s => s.MenuMini = mini);
+    private Task ToggleDark() => Look.UpdateAsync(s => s.Mode = Look.IsDark ? ThemeMode.Light : ThemeMode.Dark);
+    private Task ExpandAll() => Look.UpdateAsync(s => { s.CollapsedGroups.Clear(); if (Vertical) s.MenuMini = false; });
+    private Task CollapseAll() => Look.UpdateAsync(s => { foreach (var g in _groups) s.CollapsedGroups.Add(g.Key); });
+
+    private Task SetGroup(string key, bool expanded)
+    {
+        if (expanded != S.CollapsedGroups.Contains(key)) return Task.CompletedTask;
+        return Look.UpdateAsync(s => { if (expanded) s.CollapsedGroups.Remove(key); else s.CollapsedGroups.Add(key); });
     }
 
     private async Task RefreshUnread()
@@ -161,13 +210,16 @@
         try { if (Me.IsAuthenticated) _unread = await Notifications.UnreadCountAsync(); } catch { /* bỏ qua lỗi tạm thời */ }
     }
 
+    private void OnLookChanged() => _ = InvokeAsync(StateHasChanged);
     private void OnUiChanged() => _ = InvokeAsync(async () => { await RefreshUnread(); StateHasChanged(); });
     private void OnLocationChanged(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => OnUiChanged();
 
     public void Dispose()
     {
+        Look.Changed -= OnLookChanged;
         Ui.Changed -= OnUiChanged;
         Nav.LocationChanged -= OnLocationChanged;
         _timer?.Dispose();
+        _ref?.Dispose();
     }
 }

@@ -4,8 +4,8 @@
 @inject ResidentService Residents
 @inject BillingService Billing
 @if (_apt is null) { <MudProgressLinear Indeterminate /> return; }
-<PageTitle2 Title="@($"Căn hộ {_apt.Code}")" Crumb="Căn hộ" Subtitle="@($"{_apt.Building?.Name} · tầng {_apt.Floor} · {_apt.Area:0.##} m² · {ProjectService.TypeName(_apt.Type)}")">
-    <Actions><StatusChip Value="L.Of(_apt.Status)" /><MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/apartments">Danh sách</MudButton></Actions>
+<PageTitle2 Title="@T("Căn hộ {0}", _apt.Code)" Crumb="@T("Căn hộ")" Subtitle="@T("{0} · tầng {1} · {2} m² · {3}", _apt.Building?.Name, _apt.Floor, _apt.Area.ToString("0.##"), T(ProjectService.TypeName(_apt.Type)))">
+    <Actions><StatusChip Value="L.Of(_apt.Status)" /><MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/apartments">@T("Danh sách")</MudButton></Actions>
 </PageTitle2>
 
 <MudTabs Elevation="0" Outlined="true" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3">
@@ -13,44 +13,44 @@
         @if (Can(Permissions.ResidentManage))
         {
             <div class="toolbar"><span class="flex-grow-1"></span>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="NewMember">Thêm nhân khẩu</MudButton></div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="NewMember">@T("Thêm nhân khẩu")</MudButton></div>
         }
         <MudSimpleTable Dense="true" Hover="true">
-            <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Quan hệ</th><th>Chuyển đến</th><th>Chuyển đi</th><th>Tạm trú</th><th>App</th><th></th></tr></thead>
+            <thead><tr><th>@T("Họ tên")</th><th>@T("Điện thoại")</th><th>@T("Quan hệ")</th><th>@T("Chuyển đến")</th><th>@T("Chuyển đi")</th><th>@T("Tạm trú")</th><th>App</th><th></th></tr></thead>
             <tbody>
             @foreach (var m in _members)
             {
                 <tr class="@(m.MoveOutDate is null ? "" : "muted")">
-                    <td><a href="@($"/residents/{m.ResidentId}")"><b>@m.FullName</b></a> @if (m.IsHouseholder) { <StatusChip Text="Chủ hộ" Color="Color.Primary" /> }</td>
+                    <td><a href="@($"/residents/{m.ResidentId}")"><b>@m.FullName</b></a> @if (m.IsHouseholder) { <StatusChip Text="@T("Chủ hộ")" Color="Color.Primary" /> }</td>
                     <td>@m.Phone</td><td>@ResidentService.RoleName(m.Role)</td><td>@Fmt.D(m.MoveInDate)</td><td>@Fmt.D(m.MoveOutDate)</td>
                     <td>@(m.ResidenceRegistered ? "Đã đăng ký" : "Chưa")</td>
                     <td>@if (m.HasAppAccount) { <MudIcon Icon="@Icons.Material.Filled.PhoneAndroid" Size="Size.Small" Color="Color.Success" /> }</td>
                     <td class="nowrap">@if (Can(Permissions.ResidentManage)) {
                         <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => EditMember(m)" />
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => RemoveMember(m)" /> }</td>
+                        if (Can(Permissions.ResidentDelete)) { <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => RemoveMember(m)" aria-label="@T("Xoá nhân khẩu")" /> } }</td>
                 </tr>
             }
             </tbody>
         </MudSimpleTable>
-        @if (_members.Count == 0) { <Empty Text="Căn hộ chưa có nhân khẩu." /> }
+        @if (_members.Count == 0) { <Empty Text="@T("Căn hộ chưa có nhân khẩu.")" /> }
     </MudTabPanel>
     <MudTabPanel Text="@($"Phương tiện ({_vehicles.Count})")" Icon="@Icons.Material.Outlined.TwoWheeler">
         <VehicleTable ApartmentId="Id" />
     </MudTabPanel>
     @if (Can(Permissions.BillingView))
     {
-        <MudTabPanel Text="Hoá đơn" Icon="@Icons.Material.Outlined.ReceiptLong">
+        <MudTabPanel Text="@T("Hoá đơn")" Icon="@Icons.Material.Outlined.ReceiptLong">
             <MudSimpleTable Dense="true" Hover="true" Class="clickable">
-                <thead><tr><th>Kỳ</th><th>Mã hoá đơn</th><th class="num">Tổng</th><th class="num">Đã thu</th><th>Hạn</th><th>Trạng thái</th></tr></thead>
+                <thead><tr><th>@T("Kỳ")</th><th>@T("Mã hoá đơn")</th><th class="num">@T("Tổng")</th><th class="num">@T("Đã thu")</th><th>@T("Hạn")</th><th>@T("Trạng thái")</th></tr></thead>
                 <tbody>
                 @foreach (var i in _invoices)
                 {
                     <tr @onclick="@(() => Nav.NavigateTo($"/billing/invoices/{i.Id}"))"><td>@L.Period(i.Period)</td><td>@i.Code</td><td class="num">@Fmt.Money(i.Total)</td><td class="num">@Fmt.Money(i.Paid)</td>
-                        <td>@Fmt.D(i.DueDate)</td><td><StatusChip Value="L.Of(i.Status)" /> @if (!i.IsPublished) { <StatusChip Text="Nháp" /> }</td></tr>
+                        <td>@Fmt.D(i.DueDate)</td><td><StatusChip Value="L.Of(i.Status)" /> @if (!i.IsPublished) { <StatusChip Text="@T("Nháp")" /> }</td></tr>
                 }
                 </tbody>
             </MudSimpleTable>
-            @if (_invoices.Count == 0) { <Empty Text="Chưa có hoá đơn." /> }
+            @if (_invoices.Count == 0) { <Empty Text="@T("Chưa có hoá đơn.")" /> }
         </MudTabPanel>
     }
 </MudTabs>
@@ -62,34 +62,34 @@
             @if (_mm.Id == Guid.Empty)
             {
                 <MudItem xs="12"><MudRadioGroup T="bool" @bind-Value="_newPerson">
-                    <MudRadio T="bool" Value="true" Color="Color.Primary">Người mới</MudRadio>
-                    <MudRadio T="bool" Value="false" Color="Color.Primary">Cư dân đã có hồ sơ trong dự án</MudRadio></MudRadioGroup></MudItem>
+                    <MudRadio T="bool" Value="true" Color="Color.Primary">@T("Người mới")</MudRadio>
+                    <MudRadio T="bool" Value="false" Color="Color.Primary">@T("Cư dân đã có hồ sơ trong dự án")</MudRadio></MudRadioGroup></MudItem>
                 @if (_newPerson)
                 {
-                    <MudItem xs="12" sm="7"><MudTextField @bind-Value="_r.FullName" Label="Họ tên" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="12" sm="5"><MudTextField @bind-Value="_r.Phone" Label="Điện thoại" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_r.DateOfBirth)" DateChanged="d => _r.DateOfBirth = Fmt.FromPicker(d)" Label="Ngày sinh" Variant="Variant.Outlined" /></MudItem>
-                    <MudItem xs="6"><MudSelect T="Gender" @bind-Value="_r.Gender" Label="Giới tính" Variant="Variant.Outlined">
-                        <MudSelectItem Value="Gender.Unknown">—</MudSelectItem><MudSelectItem Value="Gender.Male">Nam</MudSelectItem><MudSelectItem Value="Gender.Female">Nữ</MudSelectItem></MudSelect></MudItem>
-                    <MudItem xs="12"><MudTextField @bind-Value="_r.IdNumber" Label="Số CCCD / hộ chiếu" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="7"><MudTextField @bind-Value="_r.FullName" Label="@T("Họ tên")" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="12" sm="5"><MudTextField @bind-Value="_r.Phone" Label="@T("Điện thoại")" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_r.DateOfBirth)" DateChanged="d => _r.DateOfBirth = Fmt.FromPicker(d)" Label="@T("Ngày sinh")" Variant="Variant.Outlined" /></MudItem>
+                    <MudItem xs="6"><MudSelect T="Gender" @bind-Value="_r.Gender" Label="@T("Giới tính")" Variant="Variant.Outlined">
+                        <MudSelectItem Value="Gender.Unknown">—</MudSelectItem><MudSelectItem Value="Gender.Male">Nam</MudSelectItem><MudSelectItem Value="Gender.Female">@T("Nữ")</MudSelectItem></MudSelect></MudItem>
+                    <MudItem xs="12"><MudTextField @bind-Value="_r.IdNumber" Label="@T("Số CCCD / hộ chiếu")" Variant="Variant.Outlined" /></MudItem>
                 }
                 else
                 {
                     <MudItem xs="12">
                         <MudAutocomplete T="ResidentListItem" @bind-Value="_pick" SearchFunc="SearchResidents" ToStringFunc="@(r => r is null ? "" : $"{r.FullName} · {r.Phone}")"
-                                         Label="Tìm theo tên / SĐT" Variant="Variant.Outlined" DebounceInterval="300" />
+                                         Label="@T("Tìm theo tên / SĐT")" Variant="Variant.Outlined" DebounceInterval="300" />
                     </MudItem>
                 }
             }
-            <MudItem xs="6"><MudSelect T="MemberRole" @bind-Value="_mm.Role" Label="Quan hệ" Variant="Variant.Outlined">
+            <MudItem xs="6"><MudSelect T="MemberRole" @bind-Value="_mm.Role" Label="@T("Quan hệ")" Variant="Variant.Outlined">
                 @foreach (var r in Enum.GetValues<MemberRole>()) { <MudSelectItem Value="r">@ResidentService.RoleName(r)</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6" Class="d-flex align-center"><MudCheckBox T="bool" @bind-Value="_mm.IsHouseholder" Label="Chủ hộ / liên hệ chính" Color="Color.Primary" /></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_mm.MoveInDate)" DateChanged="d => _mm.MoveInDate = Fmt.FromPicker(d)" Label="Ngày chuyển đến" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_mm.MoveOutDate)" DateChanged="d => _mm.MoveOutDate = Fmt.FromPicker(d)" Label="Ngày chuyển đi" Variant="Variant.Outlined" Clearable="true" /></MudItem>
-            <MudItem xs="12"><MudCheckBox T="bool" @bind-Value="_mm.ResidenceRegistered" Label="Đã đăng ký tạm trú / thường trú" Color="Color.Primary" /></MudItem>
+            <MudItem xs="6" Class="d-flex align-center"><MudCheckBox T="bool" @bind-Value="_mm.IsHouseholder" Label="@T("Chủ hộ / liên hệ chính")" Color="Color.Primary" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_mm.MoveInDate)" DateChanged="d => _mm.MoveInDate = Fmt.FromPicker(d)" Label="@T("Ngày chuyển đến")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_mm.MoveOutDate)" DateChanged="d => _mm.MoveOutDate = Fmt.FromPicker(d)" Label="@T("Ngày chuyển đi")" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="12"><MudCheckBox T="bool" @bind-Value="_mm.ResidenceRegistered" Label="@T("Đã đăng ký tạm trú / thường trú")" Color="Color.Primary" /></MudItem>
         </MudGrid>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="SaveMember">Lưu</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="SaveMember">@T("Lưu")</MudButton></DialogActions>
 </MudDialog>
 
 @code {

@@ -113,6 +113,7 @@ builder.Services.AddMudServices(c =>
     c.SnackbarConfiguration.VisibleStateDuration = 4000;
 });
 builder.Services.AddScoped<UiState>();
+builder.Services.AddScoped<ApartmentManager.Web.Components.Layout.UserUi>();
 
 // ---------- API ----------
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -142,6 +143,14 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/error", createScopeForErrors: true);
     app.UseHsts();
 }
+// Ngôn ngữ giao diện theo cookie (người dùng chọn trong Tuỳ chỉnh giao diện); mặc định tiếng Việt
+var localization = new RequestLocalizationOptions()
+    .SetDefaultCulture(ApartmentManager.Web.Localization.L10n.Vietnamese)
+    .AddSupportedCultures(ApartmentManager.Web.Localization.L10n.Supported)
+    .AddSupportedUICultures(ApartmentManager.Web.Localization.L10n.Supported);
+// Chỉ theo lựa chọn của người dùng (cookie), không theo ngôn ngữ trình duyệt: máy Windows tiếng Anh vẫn mặc định tiếng Việt
+localization.RequestCultureProviders = [new Microsoft.AspNetCore.Localization.CookieRequestCultureProvider()];
+app.UseRequestLocalization(localization);
 app.UseMiddleware<ApiExceptionMiddleware>();
 app.UseCors("mobile");
 app.UseAuthentication();

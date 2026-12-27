@@ -1,0 +1,271 @@
+@attribute [CascadingTypeParameter(nameof(T))]
+@typeparam T
+@implements IDisposable
+@inject PreferenceService Prefs
+@inject IJSRuntime JS
+@inject ILogger<AppGrid<T>> Log
+
+<CascadingValue Value="this" IsFixed="true">@Columns</CascadingValue>
+
+<div class="am-grid">
+    <div class="am-grid-bar">
+        <div class="am-grid-tools">@ToolBar</div>
+        <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <ActivatorContent>
+                <MudIconButton Icon="@Icons.Material.Outlined.ViewColumn" Size="Size.Small" OnClick="e => context.ToggleAsync(e)" aria-label="@L10n.T("Chọn cột hiển thị")" title="@L10n.T("Chọn cột hiển thị, sắp xếp cột")" />
+            </ActivatorContent>
+            <ChildContent>
+            <div class="am-colpicker" @onclick:stopPropagation="true">
+                <div class="am-colpicker-head">@L10n.T("Cột hiển thị")</div>
+                @foreach (var (c, idx) in Ordered.Select((c, i) => (c, i)))
+                {
+                    <div class="am-colpicker-row">
+                        <MudCheckBox T="bool" Value="!IsHidden(c)" ValueChanged="v => SetHidden(c, !v)" Disabled="c.Required" Size="Size.Small" Dense="true" Label="@L10n.TFor("col", c.Title)" />
+                        <MudSpacer />
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="idx == 0" OnClick="() => Move(c.Id, -1)" aria-label="@L10n.T("Đưa cột {0} lên trước", L10n.TFor("col", c.Title))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="idx == _columns.Count - 1" OnClick="() => Move(c.Id, 1)" aria-label="@L10n.T("Đưa cột {0} ra sau", L10n.TFor("col", c.Title))" />
+                    </div>
+                }
+                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.RestartAlt" OnClick="ResetLayout" Class="mt-1">@L10n.T("Bố cục mặc định")</MudButton>
+            </div>
+            </ChildContent>
+        </MudMenu>
+    </div>
+
+    @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="am-grid-loading" /> }
+
+    <div class="am-grid-scroll">
+        <table class="am-table @(OnRowClick.HasDelegate ? "clickable" : "")" @ref="_table">
+            <thead>
+                <tr>
+                    @foreach (var c in Visible)
+                    {
+                        <th data-col="@c.Id" class="@(c.Num ? "num" : "") @(_dropTarget == c.Id ? "am-drop" : "")" style="@WidthStyle(c)"
+                            @ondragover="() => _dropTarget = c.Id" @ondragover:preventDefault="true" @ondrop="() => DropOn(c.Id)">
+                            <span class="am-th-label" draggable="true" title="@L10n.T("Kéo để đổi vị trí cột")"
+                                  @ondragstart="() => _dragKey = c.Id" @ondragend="() => { _dragKey = null; _dropTarget = null; }">@L10n.TFor("col", c.Title)</span>
+                            <span class="am-resizer" title="@L10n.T("Kéo để đổi độ rộng cột")"></span>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in PageItems)
+                {
+                    <tr class="@RowClass?.Invoke(item)" @onclick="() => OnRowClick.InvokeAsync(item)">
+                        @foreach (var c in Visible)
+                        {
+                            <td class="@(c.Num ? "num" : "") @c.CellClass">@c.ChildContent?.Invoke(item)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (!_loading && _total == 0 && _loadedOnce)
+    {
+        <Empty Text="@EmptyText" />
+    }
+
+    @if (_total > 0)
+    {
+        <div class="am-pager">
+            <span class="muted">@L10n.T("{0}–{1} / {2} bản ghi", From, To, _total.ToString("N0"))</span>
+            <MudSpacer />
+            <span class="muted am-pager-label">@L10n.T("Số dòng")</span>
+            <MudSelect T="int" Value="_pageSize" ValueChanged="SetPageSize" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="am-pager-size" aria-label="@L10n.T("Số dòng mỗi trang")">
+                @foreach (var n in PageSizes) { <MudSelectItem T="int" Value="n">@n</MudSelectItem> }
+            </MudSelect>
+            @if (TotalPages > 1)
+            {
+                <MudPagination Count="TotalPages" Selected="_page" SelectedChanged="GoTo" Size="Size.Small" BoundaryCount="1" MiddleCount="3" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    public static readonly int[] PageSizes = [20, 50, 100];
+
+    /// <summary>Mã lưới để lưu bố cục riêng của từng người (vd "invoices").</summary>
+    [Parameter, EditorRequired] public string GridKey { get; set; } = "";
+    [Parameter] public RenderFragment? Columns { get; set; }
+    [Parameter] public RenderFragment? ToolBar { get; set; }
+    /// <summary>Nạp dữ liệu phân trang từ server: (trang, số dòng) → kết quả; null nếu lỗi.</summary>
+    [Parameter] public Func<int, int, Task<PagedResult<T>?>>? ServerData { get; set; }
+    /// <summary>Hoặc danh sách có sẵn (lưới tự phân trang).</summary>
+    [Parameter] public IReadOnlyList<T>? Items { get; set; }
+    [Parameter] public EventCallback<T> OnRowClick { get; set; }
+    [Parameter] public Func<T, string?>? RowClass { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "Không có dữ liệu.";
+
+    private sealed class GridLayout
+    {
+        public List<string> Order { get; set; } = [];
+        public HashSet<string> Hidden { get; set; } = [];
+        public HashSet<string> Shown { get; set; } = [];
+        public Dictionary<string, int> Widths { get; set; } = [];
+        public int PageSize { get; set; } = 20;
+    }
+
+    private readonly List<GridCol<T>> _columns = [];
+    private GridLayout _layout = new();
+    private ElementReference _table;
+    private DotNetObjectReference<AppGrid<T>>? _ref;
+    private IReadOnlyList<T> _serverItems = [];
+    private int _page = 1, _pageSize = 20, _total;
+    private bool _loading, _loadedOnce, _jsReady;
+    private string? _dragKey, _dropTarget;
+
+    private string PrefKey => $"grid:{GridKey}";
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_total / (double)_pageSize));
+    private int From => _total == 0 ? 0 : (_page - 1) * _pageSize + 1;
+    private int To => Math.Min(_page * _pageSize, _total);
+
+    private IEnumerable<GridCol<T>> Ordered => _columns
+        .Select((c, i) => (c, i))
+        .OrderBy(x => { var o = _layout.Order.IndexOf(x.c.Id); return o < 0 ? int.MaxValue : o; })
+        .ThenBy(x => x.i)
+        .Select(x => x.c);
+    private IEnumerable<GridCol<T>> Visible => Ordered.Where(c => !IsHidden(c));
+    private IEnumerable<T> PageItems => ServerData is not null ? _serverItems : (Items ?? []).Skip((_page - 1) * _pageSize).Take(_pageSize);
+
+    private bool IsHidden(GridCol<T> c) => !c.Required && (_layout.Hidden.Contains(c.Id) || (c.DefaultHidden && !_layout.Shown.Contains(c.Id)));
+
+    internal void AddColumn(GridCol<T> c) { if (!_columns.Contains(c)) { _columns.Add(c); StateHasChanged(); } }
+    internal void RemoveColumn(GridCol<T> c) { if (_columns.Remove(c)) StateHasChanged(); }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _layout = await Prefs.GetAsync<GridLayout>(PrefKey) ?? new(); }
+        catch (Exception ex) { Log.LogWarning(ex, "Không đọc được bố cục lưới {Key}", GridKey); }
+        _pageSize = PageSizes.Contains(_layout.PageSize) ? _layout.PageSize : PageSizes[0];
+        await LoadAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ServerData is null)
+        {
+            _total = Items?.Count ?? 0;
+            _loadedOnce = Items is not null;
+            if (_page > TotalPages) _page = TotalPages;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_jsReady) return;
+        _jsReady = true;
+        _ref = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("am.initGridResize", _table, _ref); }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Nạp lại dữ liệu (gọi khi đổi bộ lọc). Mặc định quay về trang 1.</summary>
+    public async Task ReloadAsync(bool resetPage = true)
+    {
+        if (resetPage) _page = 1;
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (ServerData is null) return;
+        _loading = true;
+        try
+        {
+            var r = await ServerData(_page, _pageSize);
+            if (r is not null)
+            {
+                // Bản ghi bị xoá làm trang hiện tại trống → lùi về trang cuối còn dữ liệu
+                if (r.Items.Count == 0 && r.Total > 0 && _page > 1)
+                {
+                    _page = Math.Max(1, (int)Math.Ceiling(r.Total / (double)_pageSize));
+                    r = await ServerData(_page, _pageSize) ?? r;
+                }
+                _serverItems = r.Items;
+                _total = r.Total;
+            }
+        }
+        finally { _loading = false; _loadedOnce = true; }
+    }
+
+    private async Task GoTo(int page) { _page = page; await LoadAsync(); }
+
+    private async Task SetPageSize(int size)
+    {
+        _pageSize = size;
+        _page = 1;
+        _layout.PageSize = size;
+        await SaveLayout();
+        await LoadAsync();
+    }
+
+    private Task SetHidden(GridCol<T> c, bool hidden)
+    {
+        if (hidden) { _layout.Hidden.Add(c.Id); _layout.Shown.Remove(c.Id); }
+        else { _layout.Hidden.Remove(c.Id); if (c.DefaultHidden) _layout.Shown.Add(c.Id); }
+        return SaveLayout();
+    }
+
+    private Task Move(string id, int delta)
+    {
+        var order = Ordered.Select(c => c.Id).ToList();
+        var i = order.IndexOf(id);
+        var j = i + delta;
+        if (i < 0 || j < 0 || j >= order.Count) return Task.CompletedTask;
+        (order[i], order[j]) = (order[j], order[i]);
+        _layout.Order = order;
+        return SaveLayout();
+    }
+
+    private Task DropOn(string target)
+    {
+        var src = _dragKey;
+        _dragKey = null; _dropTarget = null;
+        if (src is null || src == target) return Task.CompletedTask;
+        var order = Ordered.Select(c => c.Id).ToList();
+        var from = order.IndexOf(src);
+        var to = order.IndexOf(target);
+        if (from < 0 || to < 0) return Task.CompletedTask;
+        order.RemoveAt(from);
+        order.Insert(to, src);
+        _layout.Order = order;
+        return SaveLayout();
+    }
+
+    [JSInvokable]
+    public Task OnColumnResized(string id, int width) => InvokeAsync(async () =>
+    {
+        if (string.IsNullOrEmpty(id) || width <= 0) return;
+        _layout.Widths[id] = Math.Clamp(width, 50, 1200);
+        await SaveLayout();
+        StateHasChanged();
+    });
+
+    private async Task ResetLayout()
+    {
+        _layout = new GridLayout { PageSize = _pageSize };
+        try { await Prefs.ResetAsync(PrefKey); } catch (Exception ex) { Log.LogWarning(ex, "Không xoá được bố cục lưới {Key}", GridKey); }
+        if (_pageSize != PageSizes[0]) await SetPageSize(PageSizes[0]);
+        // Bỏ độ rộng đã kéo trên trình duyệt
+        try { await JS.InvokeVoidAsync("am.clearGridWidths", _table); } catch (JSException) { } catch (JSDisconnectedException) { }
+    }
+
+    private async Task SaveLayout()
+    {
+        try { await Prefs.SaveAsync(PrefKey, _layout); }
+        catch (Exception ex) { Log.LogWarning(ex, "Không lưu được bố cục lưới {Key}", GridKey); }
+    }
+
+    private string? WidthStyle(GridCol<T> c)
+    {
+        var w = _layout.Widths.TryGetValue(c.Id, out var saved) ? saved : c.Width;
+        return w is { } px ? $"width:{px}px;min-width:{px}px" : null;
+    }
+
+    public void Dispose() => _ref?.Dispose();
+}

@@ -3,84 +3,86 @@
 @inject TicketService Svc
 @inject CatalogService Catalog
 @inject ProjectService Projects
-<PageTitle2 Title="Phản ánh - Yêu cầu" Subtitle="Tiếp nhận từ app cư dân, hotline, quầy lễ tân; phân công kỹ thuật và theo dõi SLA">
-    <Actions>@if (Can(Permissions.TicketManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">Ghi nhận phản ánh</MudButton> }</Actions>
+<PageTitle2 Title="@T("Phản ánh - Yêu cầu")" Subtitle="@T("Tiếp nhận từ app cư dân, hotline, quầy lễ tân; phân công kỹ thuật và theo dõi SLA")">
+    <Actions>@if (Can(Permissions.TicketManage)) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">@T("Ghi nhận phản ánh")</MudButton> }</Actions>
 </PageTitle2>
 @if (_stats is not null)
 {
     <div class="stat-row">
-        <div class="stat stat-info"><b>@_stats.Open</b><span>Đang mở</span></div>
-        <div class="stat @(_stats.Overdue > 0 ? "stat-error" : "stat-success")"><b>@_stats.Overdue</b><span>Quá hạn SLA</span></div>
-        <div class="stat stat-success"><b>@_stats.ResolvedThisMonth</b><span>Xử lý trong tháng</span></div>
-        <div class="stat stat-info"><b>@(_stats.AvgHoursToResolve is { } h ? h.ToString("0.#") + " giờ" : "—")</b><span>Thời gian xử lý TB</span></div>
-        <div class="stat stat-success"><b>@(_stats.AvgRating is { } r ? r.ToString("0.0") + " ★" : "—")</b><span>Đánh giá cư dân</span></div>
+        <div class="stat stat-info"><b>@_stats.Open</b><span>@T("Đang mở")</span></div>
+        <div class="stat @(_stats.Overdue > 0 ? "stat-error" : "stat-success")"><b>@_stats.Overdue</b><span>@T("Quá hạn SLA")</span></div>
+        <div class="stat stat-success"><b>@_stats.ResolvedThisMonth</b><span>@T("Xử lý trong tháng")</span></div>
+        <div class="stat stat-info"><b>@(_stats.AvgHoursToResolve is { } h ? h.ToString("0.#") + " giờ" : "—")</b><span>@T("Thời gian xử lý TB")</span></div>
+        <div class="stat stat-success"><b>@(_stats.AvgRating is { } r ? r.ToString("0.0") + " ★" : "—")</b><span>@T("Đánh giá cư dân")</span></div>
     </div>
 }
 <MudPaper Outlined="true" Class="pa-3">
-    <div class="toolbar">
-        <MudChipSet T="string" SelectedValue="_tab" SelectedValueChanged="OnTab" SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
-            <MudChip T="string" Value="@("open")">Đang mở</MudChip>
-            <MudChip T="string" Value="@("new")" Color="Color.Warning">Mới</MudChip>
-            <MudChip T="string" Value="@("overdue")" Color="Color.Error">Quá hạn</MudChip>
-            <MudChip T="string" Value="@("mine")" Color="Color.Primary">Giao cho tôi</MudChip>
-            <MudChip T="string" Value="@("all")">Tất cả</MudChip>
-        </MudChipSet>
-        <MudSelect T="Guid?" Value="_cat" ValueChanged="c => { _cat = c; _page = 1; return Reload(); }" Label="Loại" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
-            @foreach (var c in _cats) { <MudSelectItem T="Guid?" Value="c.Id">@c.Name</MudSelectItem> }
-        </MudSelect>
-        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Mã, tiêu đề, căn hộ" Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
-    </div>
-    <MudSimpleTable Dense="true" Hover="true" Class="clickable">
-        <thead><tr><th>Mã</th><th>Nội dung</th><th>Căn hộ</th><th>Loại</th><th>Ưu tiên</th><th>Người xử lý</th><th>Tiếp nhận</th><th>Hạn xử lý</th><th>Trạng thái</th></tr></thead>
-        <tbody>
-        @foreach (var t in _data?.Items ?? [])
-        {
-            <tr @onclick="@(() => Nav.NavigateTo($"/tickets/{t.Id}"))">
-                <td class="nowrap">@t.Code</td><td><b>@t.Title</b><br /><small class="muted">@TicketService.ChannelName(t.Channel)</small></td>
-                <td>@(t.ApartmentCode ?? "Khu vực chung")</td><td>@t.CategoryName</td><td><StatusChip Value="L.Of(t.Priority)" /></td><td>@t.AssigneeName</td>
-                <td class="nowrap">@Fmt.Ago(t.CreatedAt)</td><td class="nowrap @(t.Overdue ? "text-error" : "")">@Fmt.DT(t.DueAt)</td>
-                <td><StatusChip Value="L.Of(t.Status)" /> @if (t.Rating is { } r) { <small>@r★</small> }</td>
-            </tr>
-        }
-        </tbody>
-    </MudSimpleTable>
-    @if (_data is { Total: 0 }) { <Empty Text="Không có phản ánh." Icon="@Icons.Material.Outlined.TaskAlt" /> }
-    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+    @if (Me.ProjectId is not null)
+    {
+        <AppGrid @ref="_grid" GridKey="tickets" ServerData="LoadPage" EmptyText="@T("Không có phản ánh.")"
+                 OnRowClick="@((TicketListItem t) => Nav.NavigateTo($"/tickets/{t.Id}"))">
+            <ToolBar>
+                <div class="toolbar">
+                    <MudChipSet T="string" SelectedValue="_tab" SelectedValueChanged="OnTab" SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
+                        <MudChip T="string" Value="@("open")">@T("Đang mở")</MudChip>
+                        <MudChip T="string" Value="@("new")" Color="Color.Warning">@T("Mới")</MudChip>
+                        <MudChip T="string" Value="@("overdue")" Color="Color.Error">@T("Quá hạn")</MudChip>
+                        <MudChip T="string" Value="@("mine")" Color="Color.Primary">@T("Giao cho tôi")</MudChip>
+                        <MudChip T="string" Value="@("all")">@T("Tất cả")</MudChip>
+                    </MudChipSet>
+                    <MudSelect T="Guid?" Value="_cat" ValueChanged="c => { _cat = c; return Reload(); }" Label="@T("Loại")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+                        @foreach (var c in _cats) { <MudSelectItem T="Guid?" Value="c.Id">@c.Name</MudSelectItem> }
+                    </MudSelect>
+                    <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; return Reload(); }" Placeholder="@T("Mã, tiêu đề, căn hộ")" Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+                </div>
+            </ToolBar>
+            <Columns>
+                <GridCol Key="code" Title="@T("Mã")" CellClass="nowrap">@context.Code</GridCol>
+                <GridCol Key="title" Title="@T("Nội dung")" Required="true"><b>@context.Title</b><br /><small class="muted">@T(TicketService.ChannelName(context.Channel))</small></GridCol>
+                <GridCol Key="apartment" Title="@T("Căn hộ")">@(context.ApartmentCode ?? "Khu vực chung")</GridCol>
+                <GridCol Key="category" Title="@T("Loại")">@context.CategoryName</GridCol>
+                <GridCol Key="priority" Title="@T("Ưu tiên")"><StatusChip Value="L.Of(context.Priority)" /></GridCol>
+                <GridCol Key="assignee" Title="@T("Người xử lý")">@context.AssigneeName</GridCol>
+                <GridCol Key="created" Title="@T("Tiếp nhận")" CellClass="nowrap">@Fmt.Ago(context.CreatedAt)</GridCol>
+                <GridCol Key="due" Title="@T("Hạn xử lý")" CellClass="nowrap"><span class="@(context.Overdue ? "text-error" : "")">@Fmt.DT(context.DueAt)</span></GridCol>
+                <GridCol Key="status" Title="@T("Trạng thái")"><StatusChip Value="L.Of(context.Status)" /> @if (context.Rating is { } r) { <small>@r★</small> }</GridCol>
+            </Columns>
+        </AppGrid>
+    }
 </MudPaper>
 
 <MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
-    <TitleContent>Ghi nhận phản ánh</TitleContent>
+    <TitleContent>@T("Ghi nhận phản ánh")</TitleContent>
     <DialogContent>
         <MudGrid Spacing="2">
-            <MudItem xs="6"><MudSelect T="TicketChannel" @bind-Value="_channel" Label="Kênh" Variant="Variant.Outlined">
-                <MudSelectItem Value="TicketChannel.Hotline">Hotline</MudSelectItem><MudSelectItem Value="TicketChannel.Counter">Quầy lễ tân</MudSelectItem><MudSelectItem Value="TicketChannel.Internal">Nội bộ (BQL phát hiện)</MudSelectItem></MudSelect></MudItem>
-            <MudItem xs="6"><MudAutocomplete T="ApartmentItem" @bind-Value="_apt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="Căn hộ (bỏ trống nếu khu vực chung)" Variant="Variant.Outlined" Clearable="true" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_reporter" Label="Người báo" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_phone" Label="SĐT người báo" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="6"><MudSelect T="Guid?" @bind-Value="_newCat" Label="Loại" Variant="Variant.Outlined" Clearable="true">
+            <MudItem xs="6"><MudSelect T="TicketChannel" @bind-Value="_channel" Label="@T("Kênh")" Variant="Variant.Outlined">
+                <MudSelectItem Value="TicketChannel.Hotline">Hotline</MudSelectItem><MudSelectItem Value="TicketChannel.Counter">@T("Quầy lễ tân")</MudSelectItem><MudSelectItem Value="TicketChannel.Internal">@T("Nội bộ (BQL phát hiện)")</MudSelectItem></MudSelect></MudItem>
+            <MudItem xs="6"><MudAutocomplete T="ApartmentItem" @bind-Value="_apt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="@T("Căn hộ (bỏ trống nếu khu vực chung)")" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_reporter" Label="@T("Người báo")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_phone" Label="@T("SĐT người báo")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSelect T="Guid?" @bind-Value="_newCat" Label="@T("Loại")" Variant="Variant.Outlined" Clearable="true">
                 @foreach (var c in _cats) { <MudSelectItem T="Guid?" Value="c.Id">@c.Name</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="6"><MudSelect T="TicketPriority" @bind-Value="_priority" Label="Ưu tiên" Variant="Variant.Outlined">
-                @foreach (var p in Enum.GetValues<TicketPriority>()) { <MudSelectItem Value="p">@TicketService.PriorityName(p) (SLA @TicketService.Sla(p).TotalHours giờ)</MudSelectItem> }</MudSelect></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_title" Label="Tiêu đề" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_desc" Label="Nội dung" Lines="4" Variant="Variant.Outlined" /></MudItem>
-            <MudItem xs="12"><MudTextField @bind-Value="_location" Label="Vị trí (VD: thang máy số 2, sảnh B)" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSelect T="TicketPriority" @bind-Value="_priority" Label="@T("Ưu tiên")" Variant="Variant.Outlined">
+                @foreach (var p in Enum.GetValues<TicketPriority>()) { <MudSelectItem Value="p">@T(TicketService.PriorityName(p)) (SLA @TicketService.Sla(p).TotalHours giờ)</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_title" Label="@T("Tiêu đề")" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_desc" Label="@T("Nội dung")" Lines="4" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_location" Label="@T("Vị trí (VD: thang máy số 2, sảnh B)")" Variant="Variant.Outlined" /></MudItem>
         </MudGrid>
     </DialogContent>
-    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Create">Tạo phản ánh</MudButton></DialogActions>
+    <DialogActions><MudButton OnClick="() => _open = false">@T("Huỷ")</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Create">@T("Tạo phản ánh")</MudButton></DialogActions>
 </MudDialog>
 
 @code {
     [SupplyParameterFromQuery(Name = "status")] public string? StatusQ { get; set; }
     [SupplyParameterFromQuery(Name = "overdue")] public bool? OverdueQ { get; set; }
-    private PagedResult<TicketListItem>? _data;
+    private AppGrid<TicketListItem>? _grid;
     private TicketStats? _stats;
     private List<CatalogItem> _cats = [];
     private List<ApartmentItem>? _apts;
     private string _tab = "open";
     private Guid? _cat;
     private string? _search;
-    private int _page = 1;
     private bool _open;
     private TicketChannel _channel = TicketChannel.Hotline;
     private ApartmentItem? _apt;
@@ -94,11 +96,12 @@
         if (OverdueQ == true) _tab = "overdue"; else if (StatusQ == "New") _tab = "new"; else if (!Can(Permissions.TicketManage) && Can(Permissions.TicketHandle)) _tab = "mine";
         _cats = await Catalog.ItemsAsync(CatalogCategory.TicketCategory, activeOnly: true);
         _stats = await Load(() => Svc.StatsAsync());
-        await Reload();
     }
 
-    private Task OnTab(string? t) { _tab = t ?? "open"; _page = 1; return Reload(); }
-    private async Task Reload() => _data = await Load(() => Svc.ListAsync(_tab == "new" ? TicketStatus.New : null, _tab == "open", _tab == "mine", _tab == "overdue", _cat, _search, _page, 40));
+    private Task OnTab(string? t) { _tab = t ?? "open"; return Reload(); }
+    private Task<PagedResult<TicketListItem>?> LoadPage(int page, int size) =>
+        Load(() => Svc.ListAsync(_tab == "new" ? TicketStatus.New : null, _tab == "open", _tab == "mine", _tab == "overdue", _cat, _search, page, size));
+    private Task Reload(bool resetPage = true) => _grid?.ReloadAsync(resetPage) ?? Task.CompletedTask;
 
     private async Task<IEnumerable<ApartmentItem>> SearchApts(string? q, CancellationToken ct)
     {

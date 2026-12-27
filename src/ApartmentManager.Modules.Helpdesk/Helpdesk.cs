@@ -105,7 +105,7 @@ public sealed class TicketService(IAppDbFactory dbf, ICurrentUser me, IClock clo
         var pid = me.RequireProject();
         var now = clock.UtcNow;
         await using var db = dbf.Create();
-        var q = db.Set<Ticket>().AsNoTracking().Where(t => t.ProjectId == pid);
+        var q = db.Set<Ticket>().AsNoTracking().Where(t => t.ProjectId == pid).InScopeOrShared(db, me, t => t.ApartmentId);
         if (status is { } s) q = q.Where(t => t.Status == s);
         if (openOnly || overdueOnly) q = q.Where(t => t.Status == TicketStatus.New || t.Status == TicketStatus.Assigned || t.Status == TicketStatus.InProgress);
         if (overdueOnly) q = q.Where(t => t.DueAt < now);
@@ -139,6 +139,7 @@ public sealed class TicketService(IAppDbFactory dbf, ICurrentUser me, IClock clo
         {
             me.Require(Permissions.TicketView);
             if (!me.CanAccessProject(t.ProjectId)) throw new ForbiddenException();
+            if (t.ProjectId == me.ProjectId) await db.EnsureApartmentAsync(me, t.ApartmentId, ct);
         }
         return t;
     }
@@ -180,6 +181,7 @@ public sealed class TicketService(IAppDbFactory dbf, ICurrentUser me, IClock clo
         {
             me.Require(Permissions.TicketManage);
             pid = me.RequireProject();
+            await db.EnsureApartmentAsync(me, m.ApartmentId, ct);
             if (m.ApartmentId is { } a && !await db.Set<Apartment>().AnyAsync(x => x.Id == a && x.ProjectId == pid, ct)) throw new ValidationException("Căn hộ không thuộc dự án.");
             t.ApartmentId = m.ApartmentId; t.Channel = m.Channel == TicketChannel.App ? TicketChannel.Counter : m.Channel; t.Priority = m.Priority;
             t.ReporterName = TextUtil.Trim(m.ReporterName); t.ReporterPhone = TextUtil.Trim(m.ReporterPhone);
@@ -304,7 +306,7 @@ public sealed class TicketService(IAppDbFactory dbf, ICurrentUser me, IClock clo
         var now = clock.UtcNow;
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         await using var db = dbf.Create();
-        var q = db.Set<Ticket>().AsNoTracking().Where(t => t.ProjectId == pid);
+        var q = db.Set<Ticket>().AsNoTracking().Where(t => t.ProjectId == pid).InScopeOrShared(db, me, t => t.ApartmentId);
         var open = q.Where(t => t.Status == TicketStatus.New || t.Status == TicketStatus.Assigned || t.Status == TicketStatus.InProgress);
         var resolved = await q.Where(t => t.ResolvedAt >= monthStart).Select(t => new { t.CreatedAt, t.ResolvedAt }).ToListAsync(ct);
         return new TicketStats(await open.CountAsync(ct), await open.CountAsync(t => t.DueAt < now, ct), resolved.Count,
@@ -357,13 +359,13 @@ internal sealed class TicketSlaJob(IAppDbFactory dbf, IClock clock, INotificatio
     }
 }
 
-internal sealed class HelpdeskDashboard(IAppDbFactory dbf, IClock clock) : IDashboardContributor
+internal sealed class HelpdeskDashboard(IAppDbFactory dbf, IClock clock, ICurrentUser me) : IDashboardContributor
 {
     public async Task<IEnumerable<DashboardItem>> GetAsync(Guid projectId, CancellationToken ct)
     {
         var now = clock.UtcNow;
         await using var db = dbf.Create();
-        var open = db.Set<Ticket>().Where(t => t.ProjectId == projectId && (t.Status == TicketStatus.New || t.Status == TicketStatus.Assigned || t.Status == TicketStatus.InProgress));
+        var open = db.Set<Ticket>().InScopeOrShared(db, me, t => t.ApartmentId).Where(t => t.ProjectId == projectId && (t.Status == TicketStatus.New || t.Status == TicketStatus.Assigned || t.Status == TicketStatus.InProgress));
         var n = await open.CountAsync(t => t.Status == TicketStatus.New, ct);
         var od = await open.CountAsync(t => t.DueAt < now, ct);
         return

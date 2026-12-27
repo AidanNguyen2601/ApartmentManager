@@ -1,0 +1,156 @@
+@page "/reports/designer"
+@inherits AppPage
+@inject ReportService Svc
+@if (Denied) { <AccessDenied /> return; }
+<PageTitle2 Title="@T("Thiết kế báo cáo động")" Subtitle="@T("Viết câu lệnh SELECT trên các view dữ liệu (schema report). Câu lệnh chạy bằng tài khoản chỉ đọc, tự lọc theo dự án và toà của người xem.")">
+    <Actions>
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/reports">@T("Danh sách báo cáo")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="New">@T("Báo cáo mới")</MudButton>
+    </Actions>
+</PageTitle2>
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" lg="8">
+        <MudPaper Outlined="true" Class="pa-3">
+            @if (_list.Count > 0)
+            {
+                <MudSelect T="Guid?" Value="_m.Id == Guid.Empty ? null : _m.Id" ValueChanged="Open" Label="@T("Mở báo cáo đã tạo")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3">
+                    @foreach (var d in _list) { <MudSelectItem T="Guid?" Value="d.Id">@d.Group › @d.Name @(d.IsActive ? "" : "(đang tắt)")</MudSelectItem> }
+                </MudSelect>
+            }
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6"><MudTextField @bind-Value="_m.Name" Label="@T("Tên báo cáo")" Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" /></MudItem>
+                <MudItem xs="12" sm="3"><MudTextField @bind-Value="_m.Code" Label="@T("Mã (đường dẫn)")" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@T("chữ không dấu, số, gạch")" /></MudItem>
+                <MudItem xs="12" sm="3"><MudTextField @bind-Value="_m.Group" Label="@T("Nhóm")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_m.Description" Label="@T("Mô tả")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudSelect T="string" @bind-Value="_m.RequiredPermission" Label="@T("Ai được xem")" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@T("Để trống = mọi nhân viên")">
+                        @foreach (var p in Permissions.All) { <MudSelectItem T="string" Value="p.Code">@T("Người có quyền: {0}", T(p.Name))</MudSelectItem> }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6" sm="3">
+                    <MudSelect T="ChartKind" @bind-Value="_m.Chart" Label="@T("Biểu đồ")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelectItem T="ChartKind" Value="ChartKind.None">@T("Không")</MudSelectItem>
+                        <MudSelectItem T="ChartKind" Value="ChartKind.Bar">@T("Cột (nhiều cột số = cột chồng)")</MudSelectItem>
+                        <MudSelectItem T="ChartKind" Value="ChartKind.Line">@T("Đường (theo thời gian)")</MudSelectItem>
+                        <MudSelectItem T="ChartKind" Value="ChartKind.Pie">@T("Tỷ trọng (thanh ngang)")</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6" sm="3"><MudTextField @bind-Value="_m.ChartValues" Label="@T("Cột số vẽ biểu đồ")" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@T("cách nhau dấu phẩy")" Disabled="_m.Chart == ChartKind.None" /></MudItem>
+                <MudItem xs="12" sm="2" Class="d-flex align-center"><MudSwitch @bind-Value="_m.IsActive" Label="@T("Đang dùng")" Color="Color.Primary" /></MudItem>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_m.Sql" Label="@T("Câu lệnh SELECT")" Variant="Variant.Outlined" Lines="12" Sizing="InputSizing.Auto" MaxLines="30" Class="sql-editor"
+                                  HelperText="@T(SqlHelp)" />
+                </MudItem>
+            </MudGrid>
+            <div class="d-flex gap-2 mt-2">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Test" Disabled="Busy">@T("Chạy thử")</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="Save" Disabled="Busy">@T("Lưu")</MudButton>
+                <span class="flex-grow-1"></span>
+                @if (_m.Id != Guid.Empty)
+                {
+                    <MudButton Variant="Variant.Text" Href="@($"/reports/{_m.Code}")" StartIcon="@Icons.Material.Outlined.OpenInNew">@T("Mở báo cáo")</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="Delete">@T("Xoá")</MudButton>
+                }
+            </div>
+        </MudPaper>
+
+        @if (_testSql is not null)
+        {
+            <MudPaper Outlined="true" Class="pa-3 mt-3">
+                <MudText Typo="Typo.subtitle1" Class="mb-2">@T("Kết quả chạy thử")</MudText>
+                <ReportView @key="_testKey" Report="Preview" TestSql="@_testSql" />
+            </MudPaper>
+        }
+    </MudItem>
+
+    <MudItem xs="12" lg="4">
+        <MudPaper Outlined="true" Class="pa-3 schema">
+            <MudText Typo="Typo.subtitle1">@T("Dữ liệu dùng được")</MudText>
+            <MudText Typo="Typo.caption" Class="muted d-block mb-2">@T("Viết") <code>report.ten_view</code>@T(". Mọi view đã lọc sẵn theo dự án / toà; không truy cập được bảng gốc.")</MudText>
+            @foreach (var (view, desc) in ReportViewsSql.Catalog)
+            {
+                <details class="schema-view">
+                    <summary><code>report.@view</code> <small class="muted">@T(desc)</small></summary>
+                    <div class="schema-cols">
+                        @foreach (var c in _schema.Where(s => s.View == view))
+                        {
+                            <span title="@c.Type"><code>@c.Column</code> <small class="muted">@T(TypeName(c.Type))</small></span>
+                        }
+                    </div>
+                </details>
+            }
+            <MudText Typo="Typo.subtitle2" Class="mt-3">@T("Ví dụ")</MudText>
+            <pre class="sql-sample">SELECT toa AS "Toà", count(*) AS "Số căn nợ",
+       sum(con_lai) AS "Tổng nợ"
+FROM report.hoa_don
+WHERE con_lai > 0 AND ky BETWEEN @@tu_ky AND @@den_ky
+GROUP BY toa ORDER BY 3 DESC</pre>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public Guid? IdQ { get; set; }
+    private List<ReportDefinition> _list = [];
+    private List<SchemaColumn> _schema = [];
+    private ReportDefinition _m = new();
+    private const string SqlHelp = "Cột đầu tiên là nhãn biểu đồ. Đặt tên cột tiếng Việt bằng AS \"Tên cột\". Tham số dùng được: @tu_ngay, @den_ngay (ngày), @tu_ky, @den_ky (kỳ yyyyMM).";
+    private string? _testSql;
+    private int _testKey;
+
+    private ReportInfo Preview => new(string.IsNullOrWhiteSpace(_m.Code) ? "thu-nghiem" : _m.Code, _m.Name, _m.Description ?? "", _m.Group, _m.Sql, null, _m.Chart,
+        (_m.ChartValues ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), false);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Can(Permissions.ReportDesign)) { Denied = true; return; }
+        New();
+        _list = await Load(() => Svc.CustomListAsync()) ?? [];
+        _schema = await Load(() => Svc.SchemaAsync()) ?? [];
+        if (IdQ is { } id) await Open(id);
+    }
+
+    private void New()
+    {
+        _m = new ReportDefinition { Id = Guid.Empty, Group = "Báo cáo tự tạo", Sql = "SELECT toa AS \"Toà\", trang_thai AS \"Trạng thái\", count(*) AS \"Số căn\"\nFROM report.can_ho\nGROUP BY toa, trang_thai\nORDER BY toa", Chart = ChartKind.None };
+        _testSql = null;
+    }
+
+    private async Task Open(Guid? id)
+    {
+        if (id is null) { New(); return; }
+        _m = await Load(() => Svc.CustomGetAsync(id.Value)) ?? new();
+        _testSql = null;
+    }
+
+    private void Test() { _testSql = _m.Sql; _testKey++; }
+
+    private async Task Save()
+    {
+        if (await Run(async () => _m.Id = await Svc.SaveAsync(_m), "Đã lưu báo cáo"))
+        {
+            _list = await Load(() => Svc.CustomListAsync()) ?? [];
+            _m = await Load(() => Svc.CustomGetAsync(_m.Id)) ?? _m;
+        }
+    }
+
+    private async Task Delete()
+    {
+        if (await Confirm($"Xoá báo cáo \"{_m.Name}\"?", "Xoá") && await Run(() => Svc.DeleteAsync(_m.Id), "Đã xoá"))
+        {
+            _list = await Load(() => Svc.CustomListAsync()) ?? [];
+            New();
+        }
+    }
+
+    private static string TypeName(string t) => t switch
+    {
+        "numeric" or "integer" or "bigint" or "double precision" => "số",
+        "date" => "ngày",
+        "boolean" => "có/không",
+        _ when t.StartsWith("timestamp") => "ngày giờ",
+        "ARRAY" => "danh sách",
+        _ => "chữ"
+    };
+}

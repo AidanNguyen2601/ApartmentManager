@@ -111,12 +111,23 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
 
     private string? ShowId(string? id) => me.HasPermission(Permissions.ResidentManage) ? id : TextUtil.Mask(id);
 
+    /// <summary>Vùng dữ liệu theo toà: cư dân chưa thuộc căn hộ nào, hoặc từng thuộc một căn trong toà được phân công.</summary>
+    private IQueryable<Resident> ScopeResidents(IAppDb db, IQueryable<Resident> q) => db.ApartmentIds(me) is { } ids
+        ? q.Where(r => !db.Set<ApartmentMember>().Any(m => m.ResidentId == r.Id) || db.Set<ApartmentMember>().Any(m => m.ResidentId == r.Id && ids.Contains(m.ApartmentId)))
+        : q;
+
+    private async Task EnsureResidentAsync(IAppDb db, Guid residentId, CancellationToken ct)
+    {
+        if (db.ApartmentIds(me) is null) return;
+        if (!await ScopeResidents(db, db.Set<Resident>().Where(r => r.Id == residentId)).AnyAsync(ct)) throw new ForbiddenException(DataScope.OutOfScope);
+    }
+
     public async Task<PagedResult<ResidentListItem>> ListAsync(string? search, Guid? apartmentId, int page, int pageSize = 30, CancellationToken ct = default)
     {
         me.Require(Permissions.ResidentView);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Resident>().AsNoTracking().Where(r => r.ProjectId == pid);
+        var q = ScopeResidents(db, db.Set<Resident>().AsNoTracking().Where(r => r.ProjectId == pid));
         if (apartmentId is { } a) q = q.Where(r => db.Set<ApartmentMember>().Any(m => m.ResidentId == r.Id && m.ApartmentId == a));
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -141,6 +152,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var r = await db.Set<Resident>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.ProjectId == pid, ct) ?? throw new NotFoundException("cư dân");
+        await EnsureResidentAsync(db, id, ct);
         var apts = await Members(db, m => m.ResidentId == id).ToListAsync(ct);
         var user = r.UserId is { } uid ? await db.Set<AppUser>().AsNoTracking().FirstOrDefaultAsync(u => u.Id == uid, ct) : null;
         return new ResidentDetail(r, ShowId(r.IdNumber), apts, user?.UserName, user?.IsActive == true);
@@ -157,6 +169,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         if (!await db.Set<Apartment>().AnyAsync(a => a.Id == apartmentId && a.ProjectId == pid, ct)) throw new NotFoundException("căn hộ");
+        await db.EnsureApartmentAsync(me, apartmentId, ct);
         return await Members(db, m => m.ApartmentId == apartmentId).ToListAsync(ct);
     }
 
@@ -171,6 +184,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
             .ThrowIfInvalid();
         await using var db = dbf.Create();
         var e = await db.Set<Resident>().FirstOrDefaultAsync(x => x.Id == m.Id && x.ProjectId == pid, ct);
+        if (e is not null) await EnsureResidentAsync(db, e.Id, ct);
         if (e is null) { e = new Resident { ProjectId = pid }; db.Set<Resident>().Add(e); }
         e.FullName = m.FullName.Trim(); e.Phone = NormalizePhone(m.Phone); e.Email = TextUtil.Trim(m.Email); e.DateOfBirth = m.DateOfBirth;
         e.Gender = m.Gender; e.IdNumber = TextUtil.Trim(m.IdNumber)?.ToUpperInvariant(); e.Nationality = TextUtil.Trim(m.Nationality); e.Note = TextUtil.Trim(m.Note);
@@ -196,6 +210,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
         await using var db = dbf.Create();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var apt = await db.Set<Apartment>().FirstOrDefaultAsync(a => a.Id == m.ApartmentId && a.ProjectId == pid, ct) ?? throw new NotFoundException("căn hộ");
+        await db.EnsureApartmentAsync(me, apt.Id, ct);
         if (!await db.Set<Resident>().AnyAsync(r => r.Id == m.ResidentId && r.ProjectId == pid, ct)) throw new NotFoundException("cư dân");
         var e = await db.Set<ApartmentMember>().FirstOrDefaultAsync(x => x.Id == m.Id, ct);
         if (e is null)
@@ -219,10 +234,11 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
 
     public async Task RemoveMemberAsync(Guid memberId, CancellationToken ct = default)
     {
-        me.Require(Permissions.ResidentManage);
+        me.Require(Permissions.ResidentDelete);
         await using var db = dbf.Create();
         var m = await db.Set<ApartmentMember>().Include(x => x.Apartment).FirstOrDefaultAsync(x => x.Id == memberId, ct) ?? throw new NotFoundException("nhân khẩu");
         if (m.Apartment!.ProjectId != me.RequireProject()) throw new ForbiddenException();
+        await db.EnsureApartmentAsync(me, m.ApartmentId, ct);
         db.Set<ApartmentMember>().Remove(m);
         await db.SaveChangesAsync(ct);
     }
@@ -234,6 +250,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var r = await db.Set<Resident>().FirstOrDefaultAsync(x => x.Id == residentId && x.ProjectId == pid, ct) ?? throw new NotFoundException("cư dân");
+        await EnsureResidentAsync(db, r.Id, ct);
         if (r.Phone is null) throw new ValidationException("Cư dân chưa có số điện thoại (dùng làm tên đăng nhập).");
         if (!await db.Set<ApartmentMember>().AnyAsync(m => m.ResidentId == r.Id && m.MoveOutDate == null, ct)) throw new ValidationException("Cư dân chưa thuộc căn hộ nào.");
         var password = NewPassword();
@@ -257,6 +274,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
         var pid = me.RequireProject();
         await using var db = dbf.Create();
         var r = await db.Set<Resident>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == residentId && x.ProjectId == pid, ct) ?? throw new NotFoundException("cư dân");
+        await EnsureResidentAsync(db, r.Id, ct);
         if (r.UserId is null) throw new AppException("Cư dân chưa có tài khoản app.");
         await db.Set<AppUser>().Where(u => u.Id == r.UserId).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsActive, active).SetProperty(u => u.SecurityStamp, u => u.SecurityStamp + 1), ct);
     }
@@ -274,7 +292,7 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
         me.Require(Permissions.ResidentView);
         var pid = me.RequireProject();
         await using var db = dbf.Create();
-        var q = db.Set<Vehicle>().AsNoTracking().Where(v => v.ProjectId == pid);
+        var q = db.Set<Vehicle>().AsNoTracking().Where(v => v.ProjectId == pid).InScope(db, me, v => v.ApartmentId);
         if (type is { } t) q = q.Where(v => v.Type == t);
         if (status is { } s) q = q.Where(v => v.Status == s);
         if (apartmentId is { } a) q = q.Where(v => v.ApartmentId == a);
@@ -298,10 +316,12 @@ public sealed class ResidentService(IAppDbFactory dbf, ICurrentUser me, IPasswor
             .Require(m.EndDate is null || m.EndDate >= m.StartDate, "EndDate", "Ngày kết thúc phải sau ngày bắt đầu.").ThrowIfInvalid();
         await using var db = dbf.Create();
         if (!await db.Set<Apartment>().AnyAsync(a => a.Id == m.ApartmentId && a.ProjectId == pid, ct)) throw new ValidationException("Căn hộ không thuộc dự án.");
+        await db.EnsureApartmentAsync(me, m.ApartmentId, ct);
         if (plate.Length > 0 && await db.Set<Vehicle>().AnyAsync(v => v.ProjectId == pid && v.Plate == plate && v.Status == VehicleStatus.Active && v.Id != m.Id, ct))
             throw new ValidationException($"Biển số {plate} đang được đăng ký.");
         var e = await db.Set<Vehicle>().FirstOrDefaultAsync(v => v.Id == m.Id && v.ProjectId == pid, ct);
         if (e is null) { e = new Vehicle { ProjectId = pid }; db.Set<Vehicle>().Add(e); }
+        else await db.EnsureApartmentAsync(me, e.ApartmentId, ct);
         e.ApartmentId = m.ApartmentId; e.Type = m.Type; e.Plate = plate; e.Brand = TextUtil.Trim(m.Brand); e.Color = TextUtil.Trim(m.Color);
         e.CardNo = TextUtil.Trim(m.CardNo)?.ToUpperInvariant(); e.Status = m.Status; e.StartDate = m.StartDate == default ? clock.Today : m.StartDate;
         e.EndDate = m.Status == VehicleStatus.Cancelled ? m.EndDate ?? clock.Today : m.EndDate; e.Note = TextUtil.Trim(m.Note);
@@ -375,15 +395,15 @@ internal sealed class ParkingCharges : IBillableSource
     }
 }
 
-internal sealed class ResidentsDashboard(IAppDbFactory dbf) : IDashboardContributor
+internal sealed class ResidentsDashboard(IAppDbFactory dbf, ICurrentUser me) : IDashboardContributor
 {
     public async Task<IEnumerable<DashboardItem>> GetAsync(Guid projectId, CancellationToken ct)
     {
         await using var db = dbf.Create();
-        var residents = await db.Set<ApartmentMember>().CountAsync(m => m.Apartment!.ProjectId == projectId && m.MoveOutDate == null, ct);
-        var noApp = await db.Set<Resident>().CountAsync(r => r.ProjectId == projectId && r.UserId == null && r.Phone != null
-            && db.Set<ApartmentMember>().Any(m => m.ResidentId == r.Id && m.IsHouseholder && m.MoveOutDate == null), ct);
-        var unregistered = await db.Set<ApartmentMember>().CountAsync(m => m.Apartment!.ProjectId == projectId && m.MoveOutDate == null && !m.ResidenceRegistered, ct);
+        var members = db.Set<ApartmentMember>().InScope(db, me, m => m.ApartmentId).Where(m => m.Apartment!.ProjectId == projectId && m.MoveOutDate == null);
+        var residents = await members.CountAsync(ct);
+        var noApp = await members.Where(m => m.IsHouseholder && m.Resident!.UserId == null && m.Resident.Phone != null).Select(m => m.ResidentId).Distinct().CountAsync(ct);
+        var unregistered = await db.Set<ApartmentMember>().InScope(db, me, m => m.ApartmentId).CountAsync(m => m.Apartment!.ProjectId == projectId && m.MoveOutDate == null && !m.ResidenceRegistered, ct);
         return
         [
             new("residents", "Cư dân đang ở", residents, "/residents"),

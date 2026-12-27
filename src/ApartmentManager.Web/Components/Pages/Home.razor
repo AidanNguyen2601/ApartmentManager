@@ -1,72 +1,101 @@
 @page "/"
 @inherits AppPage
+@using ApartmentManager.Web.Components.Pages.Dashboard
 @inject IEnumerable<IDashboardContributor> Parts
 @inject ProjectService Projects
 @inject BillingService Billing
 @inject TicketService Tickets
+@inject ReportService Reports
+@inject PreferenceService Prefs
 
-<PageTitle2 Title="@($"Xin chào, {Me.FullName}")" Subtitle="@($"Hôm nay {Fmt.NowLocal:dddd, dd/MM/yyyy}")" />
+<PageTitle2 Title="@T("Xin chào, {0}", Me.FullName)" Subtitle="@T("Hôm nay {0}", Fmt.NowLocal.ToString("dddd, dd/MM/yyyy"))">
+    <Actions>
+        @if (Me.ProjectId is not null)
+        {
+            @if (_edit)
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _adding = true">@T("Thêm widget")</MudButton>
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.RestartAlt" OnClick="ResetLayout">@T("Mặc định")</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Check" OnClick="() => _edit = false">Xong</MudButton>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.DashboardCustomize" OnClick="() => _edit = true">@T("Tuỳ chỉnh trang")</MudButton>
+            }
+        }
+    </Actions>
+</PageTitle2>
 
-@if (Me.ProjectId is not null)
+@if (Me.ProjectId is not null && _layout is not null)
 {
-    @if (_occ is not null)
-    {
-        <div class="stat-row">
-            <div class="stat stat-info"><b>@_occ.Total</b><span>Căn hộ · @_occ.TotalArea.ToString("N0") m²</span></div>
-            <div class="stat stat-success"><b>@Pct(_occ.Occupied + _occ.Rented, _occ.Total)</b><span>Tỷ lệ lấp đầy (@_occ.Occupied ở · @_occ.Rented cho thuê)</span></div>
-            @if (_period is not null)
-            {
-                <div class="stat @(_period.Total > 0 && _period.Paid / _period.Total >= 0.8m ? "stat-success" : "stat-warning")">
-                    <b>@Pct(_period.Paid, _period.Total)</b><span>Thu phí kỳ @L.Period(_period.Period): @Fmt.Money(_period.Paid) / @Fmt.Money(_period.Total)</span>
+    @if (_edit) { <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">@T("Kéo tiêu đề widget để đổi chỗ, chọn độ rộng, hoặc bỏ widget. Bố cục lưu riêng cho bạn.")</MudAlert> }
+    <div class="dash-grid @(_edit ? "dash-editing" : "")">
+        @foreach (var (w, idx) in _layout.Widgets.Select((w, i) => (w, i)))
+        {
+            var def = Def(w.Type);
+            if (def is null) continue;
+            <section class="dash-widget @(_dropId == w.Id ? "dash-drop" : "")" style="grid-column: span @((int)w.Size)"
+                     @ondragover="() => _dropId = w.Id" @ondragover:preventDefault="true" @ondrop="() => DropOn(w.Id)">
+                <header class="dash-head" draggable="@(_edit ? "true" : "false")" @ondragstart="() => _dragId = w.Id" @ondragend="() => { _dragId = null; _dropId = null; }">
+                    @if (_edit) { <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="muted dash-grip" /> }
+                    <MudIcon Icon="@def.Icon" Size="Size.Small" Class="dash-icon" />
+                    <h2 class="dash-title">@T(def.Title)</h2>
+                    <span class="flex-grow-1"></span>
+                    @if (_edit)
+                    {
+                        <MudSelect T="WidgetSize" Value="w.Size" ValueChanged="s => SetSize(w, s)" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="dash-size" aria-label="@T("Độ rộng widget")">
+                            <MudSelectItem T="WidgetSize" Value="WidgetSize.Third">1/3</MudSelectItem>
+                            <MudSelectItem T="WidgetSize" Value="WidgetSize.Half">1/2</MudSelectItem>
+                            <MudSelectItem T="WidgetSize" Value="WidgetSize.TwoThirds">2/3</MudSelectItem>
+                            <MudSelectItem T="WidgetSize" Value="WidgetSize.Full">@T("Cả hàng")</MudSelectItem>
+                        </MudSelect>
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="idx == 0" OnClick="() => Move(idx, -1)" aria-label="@T("Đưa lên trước")" />
+                        <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="idx == _layout.Widgets.Count - 1" OnClick="() => Move(idx, 1)" aria-label="@T("Đưa ra sau")" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => Remove(w)" aria-label="@T("Bỏ widget {0}", T(def.Title))" />
+                    }
+                    else if (w.Type.StartsWith("report:"))
+                    {
+                        <MudLink Href="@($"/reports/{w.Type[7..]}")" Typo="Typo.caption">@T("Xem báo cáo")</MudLink>
+                    }
+                </header>
+                <div class="dash-body">
+                    @switch (w.Type)
+                    {
+                        case "kpi": @Kpi break;
+                        case "todo": @Todo break;
+                        case "periods": @PeriodsBlock break;
+                        case "shortcuts": @Shortcuts break;
+                        default:
+                            var rep = _reports.FirstOrDefault(r => "report:" + r.Code == w.Type);
+                            if (rep is not null) { <ReportWidget Report="rep" /> }
+                            break;
+                    }
                 </div>
-            }
-            @if (_tickets is not null)
-            {
-                <div class="stat @(_tickets.Overdue > 0 ? "stat-error" : "stat-info")"><b>@_tickets.Open</b><span>Phản ánh đang mở · @_tickets.Overdue quá hạn</span></div>
-                <div class="stat stat-success"><b>@(_tickets.AvgRating is { } r ? r.ToString("0.0") + " ★" : "—")</b><span>Đánh giá TB của cư dân · @_tickets.ResolvedThisMonth xử lý tháng này</span></div>
-            }
-        </div>
-    }
-
-    <MudGrid>
-        <MudItem xs="12" md="8">
-            <MudPaper Class="pa-4" Outlined="true">
-                <MudText Typo="Typo.h6" Class="mb-2">Việc cần xử lý</MudText>
-                @if (_items is null) { <MudProgressLinear Indeterminate /> }
-                else
-                {
-                    <div class="todo-grid">
-                        @foreach (var i in _items.OrderByDescending(i => i.Count > 0 && i.Severity != "info").ThenByDescending(i => i.Count))
-                        {
-                            <a class="@($"todo todo-{i.Severity} {(i.Count == 0 ? "todo-zero" : "")}")" href="@i.Link">
-                                <span class="todo-count">@i.Count</span>
-                                <span class="todo-label">@i.Label</span>
-                            </a>
-                        }
-                    </div>
-                }
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" md="4">
-            <MudPaper Class="pa-4" Outlined="true">
-                <MudText Typo="Typo.h6" Class="mb-2">Thu phí các kỳ gần đây</MudText>
-                @if (_periods.Count == 0) { <Empty Text="Chưa có kỳ phí." /> }
-                @foreach (var p in _periods.Take(4))
-                {
-                    <div class="mb-3">
-                        <div class="d-flex"><b class="flex-grow-1">Kỳ @L.Period(p.Period)</b><StatusChip Value="L.Of(p.Status)" /></div>
-                        @if (p.Total > 0)
-                        {
-                            <MudProgressLinear Color="Color.Success" Value="@((double)(p.Paid / p.Total * 100))" Rounded="true" Size="Size.Medium" />
-                            <small class="muted">@Fmt.Money(p.Paid) / @Fmt.Money(p.Total) · @p.InvoiceCount hoá đơn</small>
-                        }
-                        else { <small class="muted">Chưa lập hoá đơn · đã ghi nước @p.WaterRead/@p.ApartmentsBillable căn</small> }
-                    </div>
-                }
-            </MudPaper>
-        </MudItem>
-    </MudGrid>
+            </section>
+        }
+    </div>
+    @if (_layout.Widgets.Count == 0) { <Empty Text="@T("Trang trống. Bấm Tuỳ chỉnh trang → Thêm widget.")" /> }
 }
+
+<MudDialog @bind-Visible="_adding" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
+    <TitleContent>@T("Thêm widget")</TitleContent>
+    <DialogContent>
+        @foreach (var g in _catalog.Where(c => _layout?.Widgets.All(w => w.Type != c.Type) ?? true).GroupBy(c => c.Group))
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-2">@T(g.Key)</MudText>
+            <div class="widget-pick">
+                @foreach (var c in g)
+                {
+                    <button type="button" class="widget-option" @onclick="() => Add(c)">
+                        <MudIcon Icon="@c.Icon" Size="Size.Small" />
+                        <span><b>@T(c.Title)</b><small class="muted">@T(c.Description)</small></span>
+                    </button>
+                }
+            </div>
+        }
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _adding = false">@T("Đóng")</MudButton></DialogActions>
+</MudDialog>
 
 @code {
     private List<DashboardItem>? _items;
@@ -74,12 +103,24 @@
     private List<PeriodView> _periods = [];
     private PeriodView? _period;
     private TicketStats? _tickets;
+    private List<ReportInfo> _reports = [];
+    private List<WidgetDef> _catalog = [];
+    private DashboardLayout? _layout;
+    private bool _edit, _adding;
+    private string? _dragId, _dropId;
 
     private static string Pct(decimal a, decimal b) => b <= 0 ? "—" : $"{a / b * 100:0}%";
+    private WidgetDef? Def(string type) => _catalog.FirstOrDefault(c => c.Type == type);
 
     protected override async Task OnInitializedAsync()
     {
         if (Me.ProjectId is not { } pid) return;
+        _reports = await Load(() => Reports.ListAsync()) ?? [];
+        _catalog = WidgetCatalog.Available(Me, _reports);
+        DashboardLayout? saved = null;
+        try { saved = await Prefs.GetAsync<DashboardLayout>(WidgetCatalog.PrefKey); } catch { /* dùng mặc định */ }
+        _layout = saved ?? WidgetCatalog.Default(Me, _reports.Select(r => r.Code).ToList());
+
         var items = new List<DashboardItem>();
         foreach (var p in Parts)
         {
@@ -104,5 +145,99 @@
         "security" => Can(Permissions.SecurityDesk),
         "ops" => Can(Permissions.OpsManage),
         _ => true
+    };
+
+    // ---------- chỉnh bố cục ----------
+    private async Task Save()
+    {
+        try { await Prefs.SaveAsync(WidgetCatalog.PrefKey, _layout); } catch { Snackbar.Add(T("Không lưu được bố cục."), Severity.Warning); }
+    }
+    private Task Add(WidgetDef d) { _layout!.Widgets.Add(new WidgetConfig { Type = d.Type, Size = d.DefaultSize }); _adding = false; return Save(); }
+    private Task Remove(WidgetConfig w) { _layout!.Widgets.Remove(w); return Save(); }
+    private Task SetSize(WidgetConfig w, WidgetSize s) { w.Size = s; return Save(); }
+    private Task Move(int idx, int delta)
+    {
+        var list = _layout!.Widgets; var j = idx + delta;
+        if (j < 0 || j >= list.Count) return Task.CompletedTask;
+        (list[idx], list[j]) = (list[j], list[idx]);
+        return Save();
+    }
+    private Task DropOn(string targetId)
+    {
+        var src = _dragId; _dragId = null; _dropId = null;
+        if (!_edit || src is null || src == targetId) return Task.CompletedTask;
+        var list = _layout!.Widgets;
+        var from = list.FindIndex(x => x.Id == src); var to = list.FindIndex(x => x.Id == targetId);
+        if (from < 0 || to < 0) return Task.CompletedTask;
+        var item = list[from]; list.RemoveAt(from); list.Insert(to, item);
+        return Save();
+    }
+    private async Task ResetLayout()
+    {
+        _layout = WidgetCatalog.Default(Me, _reports.Select(r => r.Code).ToList());
+        try { await Prefs.ResetAsync(WidgetCatalog.PrefKey); } catch { }
+    }
+
+    // ---------- nội dung các widget sẵn có ----------
+    private RenderFragment Kpi => __builder =>
+    {
+        if (_occ is null) { <MudProgressLinear Indeterminate="true" /> return; }
+        <div class="stat-row dash-stats">
+            <div class="stat stat-info"><b>@_occ.Total</b><span>@T("Căn hộ · {0} m²", _occ.TotalArea.ToString("N0"))</span></div>
+            <div class="stat stat-success"><b>@Pct(_occ.Occupied + _occ.Rented, _occ.Total)</b><span>@T("Tỷ lệ lấp đầy ({0} ở · {1} cho thuê)", _occ.Occupied, _occ.Rented)</span></div>
+            @if (_period is not null)
+            {
+                <div class="stat @(_period.Total > 0 && _period.Paid / _period.Total >= 0.8m ? "stat-success" : "stat-warning")">
+                    <b>@Pct(_period.Paid, _period.Total)</b><span>@T("Thu phí kỳ {0}: {1} / {2}", L.Period(_period.Period), Fmt.Money(_period.Paid), Fmt.Money(_period.Total))</span>
+                </div>
+            }
+            @if (_tickets is not null)
+            {
+                <div class="stat @(_tickets.Overdue > 0 ? "stat-error" : "stat-info")"><b>@_tickets.Open</b><span>@T("Phản ánh đang mở · {0} quá hạn", _tickets.Overdue)</span></div>
+                <div class="stat stat-success"><b>@(_tickets.AvgRating is { } r ? r.ToString("0.0") + " ★" : "—")</b><span>@T("Đánh giá TB của cư dân · {0} xử lý tháng này", _tickets.ResolvedThisMonth)</span></div>
+            }
+        </div>
+    };
+
+    private RenderFragment Todo => __builder =>
+    {
+        if (_items is null) { <MudProgressLinear Indeterminate="true" /> return; }
+        if (_items.Count == 0) { <Empty Text="Không có việc cần xử lý." /> return; }
+        <div class="todo-grid">
+            @foreach (var i in _items.OrderByDescending(i => i.Count > 0 && i.Severity != "info").ThenByDescending(i => i.Count))
+            {
+                <a class="@($"todo todo-{i.Severity} {(i.Count == 0 ? "todo-zero" : "")}")" href="@i.Link">
+                    <span class="todo-count">@i.Count</span>
+                    <span class="todo-label">@T(i.Label)</span>
+                </a>
+            }
+        </div>
+    };
+
+    private RenderFragment PeriodsBlock => __builder =>
+    {
+        if (_periods.Count == 0) { <Empty Text="Chưa có kỳ phí." /> return; }
+        @foreach (var p in _periods.Take(4))
+        {
+            <div class="mb-3">
+                <div class="d-flex"><b class="flex-grow-1">@T("Kỳ {0}", L.Period(p.Period))</b><StatusChip Value="L.Of(p.Status)" /></div>
+                @if (p.Total > 0)
+                {
+                    <MudProgressLinear Color="Color.Success" Value="@((double)(p.Paid / p.Total * 100))" Rounded="true" Size="Size.Medium" />
+                    <small class="muted">@Fmt.Money(p.Paid) / @Fmt.Money(p.Total) · @T("{0} hoá đơn", p.InvoiceCount)</small>
+                }
+                else { <small class="muted">@T("Chưa lập hoá đơn · đã ghi nước {0}/{1} căn", p.WaterRead, p.ApartmentsBillable)</small> }
+            </div>
+        }
+    };
+
+    private RenderFragment Shortcuts => __builder =>
+    {
+        <div class="tiles dash-tiles">
+            @foreach (var i in ApartmentManager.Web.Components.Layout.NavModel.For(Me).SelectMany(g => g.Items).Take(12))
+            {
+                <a class="tile" href="@i.Href"><span class="tile-icon"><MudIcon Icon="@i.Icon" Color="Color.Primary" /></span><span class="tile-label">@T(i.Title)</span></a>
+            }
+        </div>
     };
 }
