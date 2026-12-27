@@ -9,7 +9,7 @@
 </PageTitle2>
 
 <MudTabs Elevation="0" Outlined="true" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3">
-    <MudTabPanel Text="@($"Nhân khẩu ({_members.Count(m => m.MoveOutDate == null)})")" Icon="@Icons.Material.Outlined.People">
+    <MudTabPanel Text="@T("Nhân khẩu ({0})", _members.Count(m => m.MoveOutDate == null))" Icon="@Icons.Material.Outlined.People">
         @if (Can(Permissions.ResidentManage))
         {
             <div class="toolbar"><span class="flex-grow-1"></span>
@@ -34,7 +34,7 @@
         </MudSimpleTable>
         @if (_members.Count == 0) { <Empty Text="@T("Căn hộ chưa có nhân khẩu.")" /> }
     </MudTabPanel>
-    <MudTabPanel Text="@($"Phương tiện ({_vehicles.Count})")" Icon="@Icons.Material.Outlined.TwoWheeler">
+    <MudTabPanel Text="@T("Phương tiện ({0})", _vehicles.Count)" Icon="@Icons.Material.Outlined.TwoWheeler">
         <VehicleTable ApartmentId="Id" />
     </MudTabPanel>
     @if (Can(Permissions.BillingView))

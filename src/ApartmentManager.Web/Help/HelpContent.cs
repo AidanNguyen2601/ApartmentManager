@@ -17,7 +17,7 @@ public sealed record HelpPart(string Key, string Title, string Html, IReadOnlyLi
 /// </summary>
 public static partial class HelpContent
 {
-    public static readonly string[] Parts = ["start", "scenarios", "screens"];
+    public static readonly string[] Parts = ["start", "scenarios", "screens", "resident-app"];
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
     private static readonly ConcurrentDictionary<string, IReadOnlyList<HelpPart>> Cache = new();
 

@@ -82,4 +82,4 @@ Mỗi kịch bản mô tả một quy trình từ đầu đến cuối: ai làm,
 
 ## Tài khoản dùng thử {#sc-demo}
 
-Mật khẩu chung `Demo@2026`: `truongbql` (Trưởng BQL), `ketoan` (Kế toán), `thungan` (thu ngân — bị chặn lập hoá đơn), `cskh`, `kythuat`, `baove`, `baove2` (chỉ toà B), `truongca` (được cấp thêm quyền xem cư dân). Cư dân thử trên app: `0901234567`.
+Mật khẩu chung `Demo@2026`: `truongbql` (Trưởng BQL), `ketoan` (Kế toán), `thungan` (thu ngân — bị chặn lập hoá đơn), `cskh`, `kythuat`, `baove`, `baove2` (chỉ toà B), `truongca` (được cấp thêm quyền xem cư dân). Cư dân thử trên app: `0901234567` (cách dùng app xem phần *App cư dân* cuối trang trợ giúp).

@@ -31,5 +31,10 @@ public class HelpTests
         var missing = routes.SelectMany(r => new[] { "vi", "en" }.Where(l => !HelpContent.Has(l, HelpContent.KeyForPath(r))).Select(l => $"{l}: {r} → #{HelpContent.KeyForPath(r)}")).ToList();
         Assert.True(missing.Count == 0, "Thiếu mục hướng dẫn:\n" + string.Join("\n", missing));
         Assert.Equal(HelpContent.Load("vi").SelectMany(p => p.Toc).Select(t => t.Id).Order(), HelpContent.Load("en").SelectMany(p => p.Toc).Select(t => t.Id).Order());
+        // Mọi phần trợ giúp (kể cả hướng dẫn app cư dân) đều nạp được ở cả hai ngôn ngữ
+        foreach (var lang in new[] { "vi", "en" })
+            Assert.Equal(HelpContent.Parts, HelpContent.Load(lang).Select(p => p.Key));
+        // bản tiếng Anh có file riêng (không rơi về tiếng Việt)
+        Assert.Equal("Resident app", HelpContent.Load("en").Single(p => p.Key == "resident-app").Title);
     }
 }

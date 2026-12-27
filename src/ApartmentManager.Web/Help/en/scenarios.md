@@ -82,4 +82,4 @@ Each scenario describes an end-to-end process: who does what, on which screen, a
 
 ## Demo accounts {#sc-demo}
 
-Password `Demo@2026`: `truongbql` (Head of Management), `ketoan` (Accountant), `thungan` (cashier — denied invoice generation), `cskh`, `kythuat`, `baove`, `baove2` (building B only), `truongca` (granted resident viewing). Resident in the app: `0901234567`.
+Password `Demo@2026`: `truongbql` (Head of Management), `ketoan` (Accountant), `thungan` (cashier — denied invoice generation), `cskh`, `kythuat`, `baove`, `baove2` (building B only), `truongca` (granted resident viewing). Resident in the app: `0901234567` (see the *Resident app* part at the end of this help for how to use the app).

@@ -48,7 +48,7 @@
             {
                 <div class="d-flex gap-2 mt-3 flex-wrap">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PhoneAndroid" Disabled="Busy" OnClick="CreateAccount">
-                        @(_d.AppUserName is null ? "Cấp tài khoản" : "Cấp lại mật khẩu")</MudButton>
+                        @(_d.AppUserName is null ? T("Cấp tài khoản") : T("Cấp lại mật khẩu"))</MudButton>
                     @if (_d.AppUserName is not null)
                     {
                         <MudButton Variant="Variant.Outlined" Color="@(_d.AppActive ? Color.Error : Color.Success)" OnClick="ToggleActive">@(_d.AppActive ? T("Khoá tài khoản") : T("Mở khoá"))</MudButton>
