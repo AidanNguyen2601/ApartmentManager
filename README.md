@@ -49,16 +49,16 @@ Mở http://localhost:8170. Lần đầu hệ thống tự tạo database và (n
 | An ninh | Cư dân đăng ký khách (mã 6 ký tự + QR), bảo vệ cho vào / check-out, khách vãng lai, bưu phẩm báo cư dân |
 | Vận hành | Hồ sơ thiết bị, kế hoạch bảo trì định kỳ, nhật ký, nhắc trước hạn |
 | Quản trị | Nhân viên, vai trò (nhóm quyền) + ma trận phân quyền, quyền riêng từng người (cấp thêm / chặn), vùng dữ liệu theo toà, phân công dự án, danh mục, nhật ký thao tác (đăng nhập, thêm/sửa/xoá) |
-| Báo cáo | 19 báo cáo chuẩn (doanh thu theo kỳ / loại phí, tuổi nợ, thu tiền theo ngày, tiêu thụ nước, lấp đầy, nhân khẩu, xe, phản ánh | Giao diện | Mỗi người tự chọn hiệu suất xử lý, tiện ích, khách, bưu phẩm, tiếp cận thông báo, chi phí | Giao diện | Mỗi người tự chọn lịch bảo trì) có biểu đồ, lọc theo ngày / kỳ, xuất CSV mở bằng Excel; báo cáo động: quản trị viên viết câu lệnh SELECT trên các view `report.*` |
-| Trợ giúp & song ngữ | Trang Trợ giúp: 10 kịch bản nghiệp vụ từ đầu đến cuối + hướng dẫn từng màn hình (nút ? cạnh tiêu đề mỗi trang). Giao diện Tiếng Việt / English (chọn trên thanh trên cùng, trang đăng nhập hoặc Tuỳ chỉnh giao diện; lưu theo tài khoản; mặc định tiếng Việt) |
+| Báo cáo | 19 báo cáo chuẩn (doanh thu theo kỳ / loại phí, tuổi nợ, thu tiền theo ngày, tiêu thụ nước, lấp đầy, nhân khẩu, xe, phản ánh, hiệu suất xử lý, tiện ích, khách, bưu phẩm, tiếp cận thông báo, chi phí và lịch bảo trì) có biểu đồ, lọc theo ngày / kỳ, xuất CSV mở bằng Excel; báo cáo động: quản trị viên viết câu lệnh SELECT trên các view `report.*` |
+| Trợ giúp & song ngữ | Trang Trợ giúp: 10 kịch bản nghiệp vụ từ đầu đến cuối + hướng dẫn từng màn hình (nút ? cạnh tiêu đề mỗi trang) + hướng dẫn App cư dân để BQL hỗ trợ cư dân. Giao diện Tiếng Việt / English ở cả web (chọn trên thanh trên cùng, trang đăng nhập hoặc Tuỳ chỉnh giao diện; lưu theo tài khoản) và app cư dân (lưu trên máy); mặc định tiếng Việt |
 | Tổng quan | Trang chủ theo widget: mỗi người tự thêm / bỏ / kéo thả / đổi độ rộng; widget là chỉ số, việc cần xử lý, thu phí, lối tắt hoặc bất kỳ báo cáo nào được xem |
-| Giao diện | Mỗi người tự chọn vị trí menu (trái/phải/trên/dưới), màu chủ đạo, phông | Quản trị | Nhân viên, vai trò × quyền, phân công dự án, danh mục, nhật ký thay đổi (audit) | cỡ chữ, sáng/tối; lưới 20/50/100 dòng, ẩn/hiện, kéo thả, đổi độ rộng cột (lưu theo người) |
+| Giao diện | Mỗi người tự chọn vị trí menu (trái/phải/trên/dưới), màu chủ đạo, phông / cỡ chữ, sáng/tối; lưới 20/50/100 dòng, ẩn/hiện, kéo thả, đổi độ rộng cột (lưu theo người) |
 
 **Phân quyền:** quyền hiệu lực = quyền các vai trò + quyền cấp thêm − quyền bị chặn. Nhân viên được phân công một số toà chỉ thấy và thao tác căn hộ, cư dân, xe, hoá đơn, phản ánh, khách, bưu phẩm, thiết bị của các toà đó (kiểm tra ở tầng service, không chỉ ẩn menu); thao tác toàn dự án như lập / phát hành kỳ phí chỉ dành cho người không bị giới hạn toà. Đổi vai trò / quyền / toà của một người thì người đó phải đăng nhập lại.
 
 **Báo cáo động an toàn:** câu lệnh chạy trên kết nối riêng bằng tài khoản PostgreSQL `rpt_<tên database>` chỉ được đọc các view schema `report` (đã lọc theo dự án / toà của người xem, không có mật khẩu hay CCCD), giao dịch chỉ đọc, tối đa 15 giây và 5.000 dòng, một câu SELECT. Mật khẩu tài khoản này ngẫu nhiên, đổi mỗi lần khởi động; tài khoản database của ứng dụng cần quyền CREATEROLE (Docker mặc định có), nếu không chức năng báo cáo tự tắt.
 
-**Dữ liệu mẫu** (`SEED_DEMO=true`): 2 dự án, 6 kỳ phí có công nợ nhiều độ tuổi, ~50 phản ánh có trao đổi, đặt tiện ích, khách ra vào Việc chạy nền: nhắc hoá đơn quá hạn bưu phẩm 30 ngày, thông báo có lượt đọc, thiết bị và nhật ký bảo trì 12 tháng. Phần bổ sung chạy một lần, kể cả trên database cũ.
+**Dữ liệu mẫu** (`SEED_DEMO=true`): 2 dự án, 6 kỳ phí có công nợ nhiều độ tuổi, ~50 phản ánh có trao đổi, đặt tiện ích, khách ra vào và bưu phẩm 30 ngày, thông báo có lượt đọc, thiết bị và nhật ký bảo trì 12 tháng. Phần bổ sung chạy một lần, kể cả trên database cũ.
 
 Việc chạy nền: nhắc hoá đơn quá hạn (mỗi tuần), nhắc phản ánh quá SLA, nhắc bảo trì đến hạn, hết hạn mã khách.
 
@@ -72,7 +72,14 @@ Việc chạy nền: nhắc hoá đơn quá hạn (mỗi tuần), nhắc phản 
 
 ## App cư dân
 
-Xem `mobile/resident_app/README.md`. App gọi API `/api/v1` (tài liệu OpenAPI: `/api/openapi/v1.json`), đăng nhập bằng số điện thoại do BQL cấp.
+App Flutter trong `mobile/resident_app` (cách build, cấu hình Android/iOS, cấu trúc mã: xem `mobile/resident_app/README.md`).
+
+- **Chức năng:** hoá đơn & chuyển khoản VietQR, phản ánh kèm ảnh và đánh giá sao, đặt tiện ích, thông báo BQL (xác nhận đã đọc), đăng ký khách (mã + QR), bưu phẩm, hộ gia đình & xe, chuông thông báo. Một tài khoản dùng cho mọi căn cư dân đang ở / sở hữu.
+- **Tài khoản:** BQL cấp ở *Cư dân › hồ sơ › Cấp tài khoản* — tên đăng nhập là số điện thoại, mật khẩu tạm gửi riêng, cư dân đổi khi đăng nhập lần đầu. Cấp lại mật khẩu / khoá tài khoản cũng ở đó.
+- **Song ngữ:** cư dân chọn Tiếng Việt / English trong app; app gửi header `Accept-Language` để máy chủ trả thông báo lỗi đúng ngôn ngữ.
+- **API:** `/api/v1`, xác thực JWT Bearer, chỉ dành cho tài khoản cư dân và chỉ truy cập căn hộ của chính họ. Tài liệu OpenAPI: `/api/openapi/v1.json`.
+- **Hướng dẫn sử dụng** cho BQL: trang *Trợ giúp › App cư dân* trên web.
+- Thử nhanh: chạy Docker như trên, đăng nhập app bằng `0901234567` / `Demo@2026` (máy ảo Android dùng máy chủ `http://10.0.2.2:8170`).
 
 ## Phát triển
 
@@ -82,4 +89,4 @@ APARTMENT_TEST_DB="Host=localhost;Username=postgres;Password=postgres" dotnet te
 cd src/ApartmentManager.Web && dotnet run     # http://localhost:5080, cần PostgreSQL local
 ```
 
-Cấu trúc: `src/ApartmentManager.SharedKernel` (giao diện dùng chung) · `Modules.Core` (dự án, căn hộ, người dùng, quyền, thông báo, file) · `Modules.Residents | Billing | Helpdesk | Amenities | Notices | Security | Operations` · `Infrastructure` (DbContext, migration, dữ liệu mẫu, job) · `Web` (Blazor + API) · `Modules.Reports` (bộ máy báo cáo, view `report.*`, báo cáo chuẩn) · `tests` (51 test: VietQR/CRC, nước bậc thang, luồng hoá đơn → chuyển khoản → xác nhận, phân quyền dự án/cư dân, quyền riêng · `tests` (25 test: VietQR/CRC, nước bậc thang, luồng hoá đơn → chuyển khoản → xác nhận, phân quyền dự án/cư dân, phản ánh, chống trùng giờ, khách, thông báo). vùng dữ liệu theo toà, phản ánh, chống trùng giờ, khách, thông báo, dữ liệu mẫu, báo cáo & chặn câu lệnh vượt quyền, song ngữ đủ bản dịch, trợ giúp đủ mọi màn hình).
+Cấu trúc: `src/ApartmentManager.SharedKernel` (giao diện dùng chung) · `Modules.Core` (dự án, căn hộ, người dùng, quyền, thông báo, file) · `Modules.Residents | Billing | Helpdesk | Amenities | Notices | Security | Operations` · `Infrastructure` (DbContext, migration, dữ liệu mẫu, job) · `Web` (Blazor + API) · `Modules.Reports` (bộ máy báo cáo, view `report.*`, báo cáo chuẩn) · `tests` (51 test: VietQR/CRC, nước bậc thang, luồng hoá đơn → chuyển khoản → xác nhận, phân quyền dự án/cư dân, quyền riêng và vùng dữ liệu theo toà, phản ánh, chống trùng giờ, khách, thông báo, dữ liệu mẫu, báo cáo & chặn câu lệnh vượt quyền, song ngữ đủ bản dịch, trợ giúp đủ mọi màn hình).
