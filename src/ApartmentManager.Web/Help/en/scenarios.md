@@ -55,7 +55,7 @@ Each scenario describes an end-to-end process: who does what, on which screen, a
 ## 7. Resident notices {#sc-notice}
 
 1. **Customer service** drafts a notice in *Resident notices*: category, target buildings (empty = whole project), pinned, acknowledgement required, expiry date. Save as draft.
-2. **Head of Management** reviews it and clicks **Publish**; residents receive a push notification.
+2. **Head of Management** reviews it and clicks **Publish**; the notice appears under *Notices* and in the notification bell of the resident app (residents see it when they open the app — phone push notifications are not sent yet).
 3. Track **Reach** (accounts that read / acknowledged) and the *Notice reach* report.
 
 ## 8. Equipment maintenance {#sc-maintenance}
