@@ -7,12 +7,12 @@ import '../api.dart';
 import '../widgets.dart';
 
 (String, Color) ticketStatus(String s) => switch (s) {
-      'New' => ('Mới gửi', Colors.orange),
-      'Assigned' => ('Đã tiếp nhận', Colors.blue),
-      'InProgress' => ('Đang xử lý', Colors.indigo),
-      'Resolved' => ('Đã xử lý - chờ đánh giá', Colors.teal),
-      'Closed' => ('Hoàn tất', Colors.green),
-      _ => ('Từ chối', Colors.grey),
+      'New' => (tr('Mới gửi'), Colors.orange),
+      'Assigned' => (tr('Đã tiếp nhận'), Colors.blue),
+      'InProgress' => (tr('Đang xử lý'), Colors.indigo),
+      'Resolved' => (tr('Đã xử lý - chờ đánh giá'), Colors.teal),
+      'Closed' => (tr('Hoàn tất'), Colors.green),
+      _ => (tr('Từ chối'), Colors.grey),
     };
 
 class TicketsScreen extends StatefulWidget {
@@ -28,10 +28,10 @@ class _TicketsScreenState extends State<TicketsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Phản ánh - Yêu cầu')),
+        appBar: AppBar(title: Text(tr('Phản ánh - Yêu cầu'))),
         floatingActionButton: FloatingActionButton.extended(
           icon: const Icon(Icons.add),
-          label: const Text('Gửi phản ánh'),
+          label: Text(tr('Gửi phản ánh')),
           onPressed: () async {
             final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NewTicketScreen(apartmentId: widget.apartmentId)));
             if (created == true) setState(() => _key++);
@@ -41,7 +41,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
           key: ValueKey(_key),
           load: () async => await api.get('/apartments/${widget.apartmentId}/tickets') as List,
           builder: (context, list, reload) => list.isEmpty
-              ? const EmptyState('Chưa có phản ánh nào.', icon: Icons.support_agent)
+              ? EmptyState(tr('Chưa có phản ánh nào.'), icon: Icons.support_agent)
               : ListView.separated(
                   padding: const EdgeInsets.only(bottom: 80),
                   itemCount: list.length,
@@ -89,43 +89,43 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
           'description': _desc.text,
           'location': _loc.text.isEmpty ? null : _loc.text,
           'priority': _priority,
-        }), success: 'Đã gửi phản ánh tới Ban quản lý.');
+        }), success: tr('Đã gửi phản ánh tới Ban quản lý.'));
     if (mounted) setState(() => _busy = false);
     if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Gửi phản ánh')),
+        appBar: AppBar(title: Text(tr('Gửi phản ánh'))),
         body: AsyncView<List>(
           load: () async => await api.get('/catalog/TicketCategory') as List,
           builder: (context, cats, _) => ListView(padding: const EdgeInsets.all(16), children: [
             DropdownButtonFormField<String>(
               initialValue: _cat,
-              decoration: const InputDecoration(labelText: 'Loại phản ánh'),
+              decoration: InputDecoration(labelText: tr('Loại phản ánh')),
               items: [for (final c in cats.cast<Map>()) DropdownMenuItem(value: '${c['id']}', child: Text('${c['name']}'))],
               onChanged: (v) => setState(() => _cat = v),
             ),
             const SizedBox(height: 12),
-            TextField(controller: _title, decoration: const InputDecoration(labelText: 'Tiêu đề')),
+            TextField(controller: _title, decoration: InputDecoration(labelText: tr('Tiêu đề'))),
             const SizedBox(height: 12),
-            TextField(controller: _desc, maxLines: 5, decoration: const InputDecoration(labelText: 'Mô tả chi tiết')),
+            TextField(controller: _desc, maxLines: 5, decoration: InputDecoration(labelText: tr('Mô tả chi tiết'))),
             const SizedBox(height: 12),
-            TextField(controller: _loc, decoration: const InputDecoration(labelText: 'Vị trí (nếu ở khu vực chung)')),
+            TextField(controller: _loc, decoration: InputDecoration(labelText: tr('Vị trí (nếu ở khu vực chung)'))),
             const SizedBox(height: 12),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'Low', label: Text('Thấp')),
-                ButtonSegment(value: 'Normal', label: Text('Bình thường')),
-                ButtonSegment(value: 'High', label: Text('Gấp')),
+              segments: [
+                ButtonSegment(value: 'Low', label: Text(tr('Thấp'))),
+                ButtonSegment(value: 'Normal', label: Text(tr('Bình thường'))),
+                ButtonSegment(value: 'High', label: Text(tr('Gấp'))),
               ],
               selected: {_priority},
               onSelectionChanged: (s) => setState(() => _priority = s.first),
             ),
             const SizedBox(height: 20),
-            FilledButton(onPressed: _busy ? null : _send, child: const Text('Gửi')),
+            FilledButton(onPressed: _busy ? null : _send, child: Text(tr('Gửi'))),
             const SizedBox(height: 8),
-            const Text('Sau khi gửi, bạn có thể đính kèm ảnh ở màn hình chi tiết phản ánh.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+            Text(tr('Sau khi gửi, bạn có thể đính kèm ảnh ở màn hình chi tiết phản ánh.'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
           ]),
         ),
       );
@@ -152,24 +152,24 @@ class _TicketScreenState extends State<TicketScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('Đánh giá kết quả xử lý'),
+          title: Text(tr('Đánh giá kết quả xử lý')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (var i = 1; i <= 5; i++)
                 IconButton(icon: Icon(i <= stars ? Icons.star : Icons.star_border, color: Colors.amber, size: 32), onPressed: () => set(() => stars = i)),
             ]),
-            TextField(controller: note, decoration: const InputDecoration(labelText: 'Góp ý (không bắt buộc)')),
+            TextField(controller: note, decoration: InputDecoration(labelText: tr('Góp ý (không bắt buộc)'))),
             const SizedBox(height: 8),
-            const Text('Dưới 3 sao: phản ánh được mở lại để BQL xử lý tiếp.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(tr('Dưới 3 sao: phản ánh được mở lại để BQL xử lý tiếp.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Huỷ')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Gửi đánh giá')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Huỷ'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Gửi đánh giá'))),
           ],
         ),
       ),
     );
-    if (ok == true && mounted && await runAction(context, () => api.post('/tickets/${widget.id}/rate', {'rating': stars, 'comment': note.text}), success: 'Cảm ơn bạn đã đánh giá!')) {
+    if (ok == true && mounted && await runAction(context, () => api.post('/tickets/${widget.id}/rate', {'rating': stars, 'comment': note.text}), success: tr('Cảm ơn bạn đã đánh giá!'))) {
       _refresh();
     }
   }
@@ -188,8 +188,8 @@ class _TicketScreenState extends State<TicketScreen> {
       context: context,
       builder: (c) => SafeArea(
         child: Wrap(children: [
-          ListTile(leading: const Icon(Icons.photo_camera), title: const Text('Chụp ảnh'), onTap: () => Navigator.pop(c, ImageSource.camera)),
-          ListTile(leading: const Icon(Icons.photo_library), title: const Text('Chọn từ thư viện'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.photo_camera), title: Text(tr('Chụp ảnh')), onTap: () => Navigator.pop(c, ImageSource.camera)),
+          ListTile(leading: const Icon(Icons.photo_library), title: Text(tr('Chọn từ thư viện')), onTap: () => Navigator.pop(c, ImageSource.gallery)),
         ]),
       ),
     );
@@ -203,15 +203,15 @@ class _TicketScreenState extends State<TicketScreen> {
         ..headers.addAll(api.authHeaders)
         ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: x.name, contentType: MediaType('image', isPng ? 'png' : 'jpeg')));
       final res = await req.send();
-      if (res.statusCode >= 400) throw ApiException('Không gửi được ảnh (${res.statusCode}).');
-    }, success: 'Đã gửi ảnh')) {
+      if (res.statusCode >= 400) throw ApiException(tr('Không gửi được ảnh ({0}).', [res.statusCode]));
+    }, success: tr('Đã gửi ảnh'))) {
       _refresh();
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Chi tiết phản ánh')),
+        appBar: AppBar(title: Text(tr('Chi tiết phản ánh'))),
         body: AsyncView<Map>(
           key: ValueKey(_key),
           load: () async => await api.get('/tickets/${widget.id}') as Map,
@@ -223,18 +223,18 @@ class _TicketScreenState extends State<TicketScreen> {
               Text('${t['code']} · ${t['categoryName'] ?? ''} · ${dmy(t['createdAt'], time: true)}', style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 12),
               Text('${t['description']}'),
-              if (t['location'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vị trí: ${t['location']}', style: const TextStyle(color: Colors.grey))),
-              if (t['handler'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Người xử lý: ${t['handler']}')),
+              if (t['location'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Vị trí: {0}', [t['location']]), style: const TextStyle(color: Colors.grey))),
+              if (t['handler'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Người xử lý: {0}', [t['handler']]))),
               if (t['resolution'] != null)
-                Card(color: Colors.green.shade50, child: Padding(padding: const EdgeInsets.all(12), child: Text('Kết quả: ${t['resolution']}'))),
+                Card(color: Colors.green.shade50, child: Padding(padding: const EdgeInsets.all(12), child: Text(tr('Kết quả: {0}', [t['resolution']])))),
               if (t['status'] == 'Resolved')
-                Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton.icon(onPressed: _rate, icon: const Icon(Icons.star), label: const Text('Đánh giá kết quả'))),
-              if (t['rating'] != null) Text('Bạn đã đánh giá ${t['rating']}★ ${t['ratingComment'] ?? ''}'),
+                Padding(padding: const EdgeInsets.only(top: 8), child: FilledButton.icon(onPressed: _rate, icon: const Icon(Icons.star), label: Text(tr('Đánh giá kết quả')))),
+              if (t['rating'] != null) Text(tr('Bạn đã đánh giá {0}★ {1}', [t['rating'], t['ratingComment'] ?? ''])),
               const SizedBox(height: 12),
               Row(children: [
-                Text('Ảnh / file (${(t['attachments'] as List).length})', style: Theme.of(context).textTheme.titleSmall),
+                Text(tr('Ảnh / file ({0})', [(t['attachments'] as List).length]), style: Theme.of(context).textTheme.titleSmall),
                 const Spacer(),
-                if (open) TextButton.icon(onPressed: _addPhoto, icon: const Icon(Icons.add_a_photo), label: const Text('Thêm ảnh')),
+                if (open) TextButton.icon(onPressed: _addPhoto, icon: const Icon(Icons.add_a_photo), label: Text(tr('Thêm ảnh'))),
               ]),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final a in (t['attachments'] as List).cast<Map>())
@@ -245,7 +245,7 @@ class _TicketScreenState extends State<TicketScreen> {
                   ),
               ]),
               const Divider(height: 32),
-              Text('Trao đổi', style: Theme.of(context).textTheme.titleSmall),
+              Text(tr('Trao đổi'), style: Theme.of(context).textTheme.titleSmall),
               for (final c in (t['comments'] as List).cast<Map>())
                 c['systemEvent'] != null
                     ? Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('• ${c['content']}  ${dmy(c['createdAt'], time: true)}', style: const TextStyle(color: Colors.grey, fontSize: 12)))
@@ -256,7 +256,7 @@ class _TicketScreenState extends State<TicketScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(10),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(c['fromResident'] == true ? 'Bạn' : 'Ban quản lý', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                              Text(c['fromResident'] == true ? tr('Bạn') : tr('Ban quản lý'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                               Text('${c['content']}'),
                               Text(dmy(c['createdAt'], time: true), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                             ]),
@@ -266,7 +266,7 @@ class _TicketScreenState extends State<TicketScreen> {
               if (open) ...[
                 const SizedBox(height: 8),
                 Row(children: [
-                  Expanded(child: TextField(controller: _comment, decoration: const InputDecoration(hintText: 'Nhắn Ban quản lý...'))),
+                  Expanded(child: TextField(controller: _comment, decoration: InputDecoration(hintText: tr('Nhắn Ban quản lý...')))),
                   IconButton.filled(onPressed: _send, icon: const Icon(Icons.send)),
                 ]),
               ],

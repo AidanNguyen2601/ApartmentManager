@@ -4,10 +4,10 @@ import '../api.dart';
 import '../widgets.dart';
 
 (String, Color) bookingStatus(String s) => switch (s) {
-      'Pending' => ('Chờ duyệt', Colors.orange),
-      'Approved' => ('Đã xác nhận', Colors.green),
-      'Rejected' => ('Từ chối', Colors.red),
-      _ => ('Đã huỷ', Colors.grey),
+      'Pending' => (tr('Chờ duyệt'), Colors.orange),
+      'Approved' => (tr('Đã xác nhận'), Colors.green),
+      'Rejected' => (tr('Từ chối'), Colors.red),
+      _ => (tr('Đã huỷ'), Colors.grey),
     };
 
 String hm(dynamic t) => '$t'.length >= 5 ? '$t'.substring(0, 5) : '$t';
@@ -28,23 +28,23 @@ class _AmenitiesScreenState extends State<AmenitiesScreen> {
         length: 2,
         child: Scaffold(
           appBar: AppBar(
-            title: const Text('Tiện ích'),
-            bottom: const TabBar(labelColor: Colors.white, unselectedLabelColor: Colors.white70, indicatorColor: Colors.white,
-                tabs: [Tab(text: 'Đặt chỗ'), Tab(text: 'Lượt đặt của tôi')]),
+            title: Text(tr('Tiện ích')),
+            bottom: TabBar(labelColor: Colors.white, unselectedLabelColor: Colors.white70, indicatorColor: Colors.white,
+                tabs: [Tab(text: tr('Đặt chỗ')), Tab(text: tr('Lượt đặt của tôi'))]),
           ),
           body: TabBarView(children: [
             AsyncView<List>(
               load: () async => await api.get('/apartments/${widget.apartmentId}/amenities') as List,
               builder: (context, list, _) => list.isEmpty
-                  ? const EmptyState('Dự án chưa mở đặt tiện ích.')
+                  ? EmptyState(tr('Dự án chưa mở đặt tiện ích.'))
                   : ListView(children: [
                       for (final a in list.cast<Map>())
                         ListTile(
                           leading: const CircleAvatar(child: Icon(Icons.event_available)),
                           title: Text('${a['name']}'),
                           subtitle: Text('${a['location'] ?? ''}\n${hm(a['openTime'])}–${hm(a['closeTime'])} · '
-                              '${(a['feePerSlot'] as num) > 0 ? '${money(a['feePerSlot'])}/${a['slotMinutes']} phút' : 'Miễn phí'}'
-                              '${a['requiresApproval'] == true ? ' · cần BQL duyệt' : ''}'),
+                              '${(a['feePerSlot'] as num) > 0 ? tr('{0}/{1} phút', [money(a['feePerSlot']), a['slotMinutes']]) : tr('Miễn phí')}'
+                              '${a['requiresApproval'] == true ? ' · ${tr('cần BQL duyệt')}' : ''}'),
                           isThreeLine: true,
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {
@@ -58,7 +58,7 @@ class _AmenitiesScreenState extends State<AmenitiesScreen> {
               key: ValueKey(_key),
               load: () async => await api.get('/apartments/${widget.apartmentId}/bookings') as List,
               builder: (context, list, reload) => list.isEmpty
-                  ? const EmptyState('Chưa có lượt đặt.')
+                  ? EmptyState(tr('Chưa có lượt đặt.'))
                   : ListView(children: [
                       for (final b in list.cast<Map>())
                         Builder(builder: (context) {
@@ -76,12 +76,12 @@ class _AmenitiesScreenState extends State<AmenitiesScreen> {
                               if (canCancel)
                                 InkWell(
                                   onTap: () async {
-                                    if (await confirmDialog(context, 'Huỷ lượt đặt này?', yes: 'Huỷ lượt') && context.mounted &&
-                                        await runAction(context, () => api.post('/bookings/${b['id']}/cancel'), success: 'Đã huỷ')) {
+                                    if (await confirmDialog(context, tr('Huỷ lượt đặt này?'), yes: tr('Huỷ lượt')) && context.mounted &&
+                                        await runAction(context, () => api.post('/bookings/${b['id']}/cancel'), success: tr('Đã huỷ'))) {
                                       await reload();
                                     }
                                   },
-                                  child: const Padding(padding: EdgeInsets.only(top: 4), child: Text('Huỷ', style: TextStyle(color: Colors.red))),
+                                  child: Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('Huỷ'), style: const TextStyle(color: Colors.red))),
                                 ),
                             ]),
                           );
@@ -143,7 +143,7 @@ class _BookScreenState extends State<BookScreen> {
           'slots': starts.length,
           'guests': _guests,
           'note': _note.text.isEmpty ? null : _note.text,
-        }), success: widget.amenity['requiresApproval'] == true ? 'Đã gửi yêu cầu, chờ BQL duyệt.' : 'Đặt chỗ thành công!');
+        }), success: widget.amenity['requiresApproval'] == true ? tr('Đã gửi yêu cầu, chờ BQL duyệt.') : tr('Đặt chỗ thành công!'));
     if (ok && mounted) Navigator.of(context).pop(true);
     if (!ok && mounted) setState(() { _picked.clear(); _key++; });
   }
@@ -158,8 +158,8 @@ class _BookScreenState extends State<BookScreen> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.calendar_month),
-          title: Text('Ngày ${dmy(isoDate(_date))}'),
-          trailing: const Text('Đổi ngày'),
+          title: Text(tr('Ngày {0}', [dmy(isoDate(_date))])),
+          trailing: Text(tr('Đổi ngày')),
           onTap: () async {
             final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime.now(),
                 lastDate: DateTime.now().add(Duration(days: a['maxAdvanceDays'] as int? ?? 14)));
@@ -183,21 +183,21 @@ class _BookScreenState extends State<BookScreen> {
                     ),
                 ]),
                 const SizedBox(height: 8),
-                Text('Chọn tối đa $maxSlots khung liền nhau. Khung mờ: đã có người đặt hoặc đã qua.', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(tr('Chọn tối đa {0} khung liền nhau. Khung mờ: đã có người đặt hoặc đã qua.', [maxSlots]), style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 12),
                 Row(children: [
-                  const Text('Số khách'),
+                  Text(tr('Số khách')),
                   IconButton(onPressed: _guests > 0 ? () => setState(() => _guests--) : null, icon: const Icon(Icons.remove_circle_outline)),
                   Text('$_guests'),
                   IconButton(onPressed: () => setState(() => _guests++), icon: const Icon(Icons.add_circle_outline)),
                 ]),
-                TextField(controller: _note, decoration: const InputDecoration(labelText: 'Ghi chú cho BQL')),
+                TextField(controller: _note, decoration: InputDecoration(labelText: tr('Ghi chú cho BQL'))),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _picked.isEmpty ? null : () => _book(slots),
                   child: Text(_picked.isEmpty
-                      ? 'Chọn khung giờ'
-                      : 'Đặt ${_picked.length} khung${(a['feePerSlot'] as num) > 0 ? ' · ${money((a['feePerSlot'] as num) * _picked.length)} (tính vào hoá đơn)' : ''}'),
+                      ? tr('Chọn khung giờ')
+                      : '${tr('Đặt {0} khung', [_picked.length])}${(a['feePerSlot'] as num) > 0 ? ' · ${tr('{0} (tính vào hoá đơn)', [money((a['feePerSlot'] as num) * _picked.length)])}' : ''}'),
                 ),
               ]);
             },

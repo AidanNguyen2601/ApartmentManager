@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n.dart';
+
+export 'i18n.dart'; // màn hình nào import api.dart cũng dùng được tr()
+
 /// Lỗi nghiệp vụ trả về từ máy chủ ({message}).
 class ApiException implements Exception {
   ApiException(this.message, [this.status = 0]);
@@ -22,7 +26,8 @@ class Api {
   Map<String, dynamic>? user;
   void Function()? onUnauthorized;
 
-  Map<String, String> get authHeaders => {if (token != null) 'Authorization': 'Bearer $token'};
+  /// Kèm ngôn ngữ app để máy chủ trả thông báo lỗi đúng ngôn ngữ.
+  Map<String, String> get authHeaders => {'Accept-Language': appLang.value, if (token != null) 'Authorization': 'Bearer $token'};
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -53,11 +58,11 @@ class Api {
     if (r.statusCode == 401) {
       await logout();
       onUnauthorized?.call();
-      throw ApiException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 401);
+      throw ApiException(tr('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'), 401);
     }
     final body = r.body.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
     if (r.statusCode >= 400) {
-      final msg = body is Map && body['message'] != null ? body['message'].toString() : 'Lỗi máy chủ (${r.statusCode}).';
+      final msg = body is Map && body['message'] != null ? body['message'].toString() : tr('Lỗi máy chủ ({0}).', [r.statusCode]);
       throw ApiException(msg, r.statusCode);
     }
     return body;
@@ -69,7 +74,7 @@ class Api {
     } on ApiException {
       rethrow;
     } catch (_) {
-      throw ApiException('Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ máy chủ.');
+      throw ApiException(tr('Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ máy chủ.'));
     }
   }
 
@@ -81,7 +86,7 @@ class Api {
     } on ApiException {
       rethrow;
     } catch (_) {
-      throw ApiException('Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ máy chủ.');
+      throw ApiException(tr('Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ máy chủ.'));
     }
   }
 
@@ -111,16 +116,16 @@ class Api {
 
 final api = Api.instance;
 
-/// Định dạng tiền Việt: 1.234.000 đ
+/// Định dạng tiền: 1.234.000 đ (tiếng Anh: 1,234,000 VND)
 String money(dynamic v) {
   final n = (v is num ? v : num.tryParse('$v') ?? 0).round();
   final s = n.abs().toString();
   final b = StringBuffer();
   for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(isEnglish ? ',' : '.');
     b.write(s[i]);
   }
-  return '${n < 0 ? '-' : ''}$b đ';
+  return '${n < 0 ? '-' : ''}$b ${tr('đ')}';
 }
 
 /// "2026-12-15" hoặc ISO datetime (UTC) → "15/12/2026" (giờ VN nếu có giờ).

@@ -5,10 +5,10 @@ import '../api.dart';
 import '../widgets.dart';
 
 (String, Color) invoiceStatus(String s) => switch (s) {
-      'Paid' => ('Đã thanh toán', Colors.green),
-      'Partial' => ('Thanh toán một phần', Colors.blue),
-      'Cancelled' => ('Đã huỷ', Colors.grey),
-      _ => ('Chưa thanh toán', Colors.orange),
+      'Paid' => (tr('Đã thanh toán'), Colors.green),
+      'Partial' => (tr('Thanh toán một phần'), Colors.blue),
+      'Cancelled' => (tr('Đã huỷ'), Colors.grey),
+      _ => (tr('Chưa thanh toán'), Colors.orange),
     };
 
 class InvoicesScreen extends StatelessWidget {
@@ -17,11 +17,11 @@ class InvoicesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Hoá đơn')),
+        appBar: AppBar(title: Text(tr('Hoá đơn'))),
         body: AsyncView<List>(
           load: () async => await api.get('/apartments/$apartmentId/invoices') as List,
           builder: (context, list, reload) => list.isEmpty
-              ? const EmptyState('Chưa có hoá đơn.')
+              ? EmptyState(tr('Chưa có hoá đơn.'))
               : ListView.separated(
                   itemCount: list.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
@@ -30,8 +30,8 @@ class InvoicesScreen extends StatelessWidget {
                     final (label, color) = invoiceStatus('${v['status']}');
                     final remain = (v['total'] as num) - (v['paid'] as num);
                     return ListTile(
-                      title: Text('Kỳ ${periodText(v['period'])}'),
-                      subtitle: Text('Hạn ${dmy(v['dueDate'])}${v['hasPendingPayment'] == true ? ' · chờ BQL xác nhận CK' : ''}'),
+                      title: Text(tr('Kỳ {0}', [periodText(v['period'])])),
+                      subtitle: Text('${tr('Hạn {0}', [dmy(v['dueDate'])])}${v['hasPendingPayment'] == true ? ' · ${tr('chờ BQL xác nhận CK')}' : ''}'),
                       trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Text(money(remain > 0 ? remain : v['total']), style: const TextStyle(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 4),
@@ -78,31 +78,31 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Báo đã chuyển khoản'),
+        title: Text(tr('Báo đã chuyển khoản')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số tiền đã chuyển', suffixText: 'đ')),
+          TextField(controller: amount, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Số tiền đã chuyển'), suffixText: tr('đ'))),
           const SizedBox(height: 12),
-          TextField(controller: ref, decoration: const InputDecoration(labelText: 'Mã giao dịch (nếu có)')),
+          TextField(controller: ref, decoration: InputDecoration(labelText: tr('Mã giao dịch (nếu có)'))),
           const SizedBox(height: 8),
-          const Text('Kế toán BQL sẽ đối chiếu sao kê và xác nhận.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(tr('Kế toán BQL sẽ đối chiếu sao kê và xác nhận.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Gửi')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Huỷ'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Gửi'))),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     final value = num.tryParse(amount.text.replaceAll('.', '').replaceAll(',', '').trim()) ?? 0;
     if (await runAction(context, () => api.post('/invoices/${widget.id}/report-transfer', {'amount': value, 'reference': ref.text, 'note': null}),
-        success: 'Đã gửi BQL. Hoá đơn sẽ cập nhật khi kế toán xác nhận.')) {
+        success: tr('Đã gửi BQL. Hoá đơn sẽ cập nhật khi kế toán xác nhận.'))) {
       setState(() => _key++);
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Chi tiết hoá đơn')),
+        appBar: AppBar(title: Text(tr('Chi tiết hoá đơn'))),
         body: AsyncView<Map<String, dynamic>>(
           key: ValueKey(_key),
           load: _load,
@@ -114,10 +114,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             final pending = payments.any((p) => p['status'] == 'PendingConfirm');
             return ListView(padding: const EdgeInsets.all(16), children: [
               Row(children: [
-                Expanded(child: Text('Kỳ ${periodText(inv['period'])} · căn ${inv['apartmentCode']}', style: Theme.of(context).textTheme.titleMedium)),
+                Expanded(child: Text(tr('Kỳ {0} · căn {1}', [periodText(inv['period']), inv['apartmentCode']]), style: Theme.of(context).textTheme.titleMedium)),
                 Chip2(label, color),
               ]),
-              Text('Mã ${inv['code']} · hạn ${dmy(inv['dueDate'])}', style: const TextStyle(color: Colors.grey)),
+              Text(tr('Mã {0} · hạn {1}', [inv['code'], dmy(inv['dueDate'])]), style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 12),
               Card(
                 child: Padding(
@@ -129,10 +129,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         child: Row(children: [Expanded(child: Text('${l['description']}')), Text(money(l['amount']))]),
                       ),
                     const Divider(),
-                    Row(children: [const Expanded(child: Text('Tổng cộng', style: TextStyle(fontWeight: FontWeight.w700))), Text(money(inv['total']), style: const TextStyle(fontWeight: FontWeight.w700))]),
-                    if ((inv['paid'] as num) > 0) Row(children: [const Expanded(child: Text('Đã thanh toán')), Text(money(inv['paid']))]),
+                    Row(children: [Expanded(child: Text(tr('Tổng cộng'), style: const TextStyle(fontWeight: FontWeight.w700))), Text(money(inv['total']), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                    if ((inv['paid'] as num) > 0) Row(children: [Expanded(child: Text(tr('Đã thanh toán'))), Text(money(inv['paid']))]),
                     Row(children: [
-                      const Expanded(child: Text('Còn phải trả', style: TextStyle(fontWeight: FontWeight.w700))),
+                      Expanded(child: Text(tr('Còn phải trả'), style: const TextStyle(fontWeight: FontWeight.w700))),
                       Text(money(inv['remaining']), style: TextStyle(fontWeight: FontWeight.w700, color: (inv['remaining'] as num) > 0 ? Colors.red : null)),
                     ]),
                   ]),
@@ -144,35 +144,35 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(children: [
-                      const Text('Quét mã bằng app ngân hàng', style: TextStyle(fontWeight: FontWeight.w600)),
+                      Text(tr('Quét mã bằng app ngân hàng'), style: const TextStyle(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 8),
                       AuthImage(api.url('/invoices/${widget.id}/qr.png')),
                       const SizedBox(height: 8),
-                      _copyRow(context, 'Ngân hàng', '${qr['bankName']}'),
-                      _copyRow(context, 'Số tài khoản', '${qr['accountNo']}', copy: true),
-                      _copyRow(context, 'Chủ tài khoản', '${qr['accountName']}'),
-                      _copyRow(context, 'Số tiền', money(qr['amount'])),
-                      _copyRow(context, 'Nội dung', '${qr['content']}', copy: true),
+                      _copyRow(context, tr('Ngân hàng'), '${qr['bankName']}'),
+                      _copyRow(context, tr('Số tài khoản'), '${qr['accountNo']}', copy: true),
+                      _copyRow(context, tr('Chủ tài khoản'), '${qr['accountName']}'),
+                      _copyRow(context, tr('Số tiền'), money(qr['amount'])),
+                      _copyRow(context, tr('Nội dung'), '${qr['content']}', copy: true),
                       const SizedBox(height: 8),
-                      const Text('Giữ nguyên nội dung chuyển khoản để BQL đối chiếu nhanh.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(tr('Giữ nguyên nội dung chuyển khoản để BQL đối chiếu nhanh.'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ]),
                   ),
                 ),
               ],
               if ((inv['remaining'] as num) > 0 && !pending) ...[
                 const SizedBox(height: 12),
-                FilledButton.icon(onPressed: () => _report(inv), icon: const Icon(Icons.check), label: const Text('Tôi đã chuyển khoản')),
+                FilledButton.icon(onPressed: () => _report(inv), icon: const Icon(Icons.check), label: Text(tr('Tôi đã chuyển khoản'))),
               ],
               if (payments.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Text('Thanh toán', style: Theme.of(context).textTheme.titleMedium),
+                Text(tr('Thanh toán'), style: Theme.of(context).textTheme.titleMedium),
                 for (final p in payments)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(money(p['amount'])),
                     subtitle: Text('${dmy(p['paidDate'])}${p['rejectReason'] != null ? ' · ${p['rejectReason']}' : ''}'),
                     trailing: Chip2(
-                      switch ('${p['status']}') { 'Confirmed' => 'Đã xác nhận', 'Rejected' => 'Từ chối', _ => 'Chờ xác nhận' },
+                      switch ('${p['status']}') { 'Confirmed' => tr('Đã xác nhận'), 'Rejected' => tr('Từ chối'), _ => tr('Chờ xác nhận') },
                       switch ('${p['status']}') { 'Confirmed' => Colors.green, 'Rejected' => Colors.red, _ => Colors.orange },
                     ),
                   ),
@@ -191,7 +191,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             icon: const Icon(Icons.copy, size: 18),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: value));
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã chép $label')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Đã chép {0}', [label]))));
             },
           ),
       ]);

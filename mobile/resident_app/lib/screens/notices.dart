@@ -29,21 +29,21 @@ class _NoticesScreenState extends State<NoticesScreen> {
         initialChildSize: .7,
         builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.all(20), children: [
           Text('${n['title']}', style: Theme.of(c).textTheme.titleLarge),
-          Text('${n['categoryName'] ?? 'Thông báo'} · ${dmy(n['publishedAt'], time: true)}', style: const TextStyle(color: Colors.grey)),
+          Text('${n['categoryName'] ?? tr('notice|Thông báo')} · ${dmy(n['publishedAt'], time: true)}', style: const TextStyle(color: Colors.grey)),
           const SizedBox(height: 16),
           Text('${n['content']}', style: const TextStyle(height: 1.5)),
           const SizedBox(height: 20),
           if (n['requireAck'] == true && n['acknowledged'] != true)
             FilledButton.icon(
               icon: const Icon(Icons.done_all),
-              label: const Text('Tôi đã đọc và nắm thông tin'),
+              label: Text(tr('Tôi đã đọc và nắm thông tin')),
               onPressed: () async {
-                if (await runAction(c, () => api.post('/apartments/${widget.apartmentId}/notices/${n['id']}/read', {'acknowledge': true}), success: 'Đã xác nhận')) {
+                if (await runAction(c, () => api.post('/apartments/${widget.apartmentId}/notices/${n['id']}/read', {'acknowledge': true}), success: tr('Đã xác nhận'))) {
                   if (c.mounted) Navigator.pop(c);
                 }
               },
             ),
-          if (n['acknowledged'] == true) const Text('✓ Bạn đã xác nhận thông báo này', style: TextStyle(color: Colors.green)),
+          if (n['acknowledged'] == true) Text(tr('✓ Bạn đã xác nhận thông báo này'), style: const TextStyle(color: Colors.green)),
         ]),
       ),
     );
@@ -52,12 +52,12 @@ class _NoticesScreenState extends State<NoticesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Thông báo Ban quản lý')),
+        appBar: AppBar(title: Text(tr('Thông báo Ban quản lý'))),
         body: AsyncView<List>(
           key: ValueKey(_key),
           load: () async => await api.get('/apartments/${widget.apartmentId}/notices') as List,
           builder: (context, list, _) => list.isEmpty
-              ? const EmptyState('Chưa có thông báo.', icon: Icons.campaign_outlined)
+              ? EmptyState(tr('Chưa có thông báo.'), icon: Icons.campaign_outlined)
               : ListView.separated(
                   itemCount: list.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
@@ -67,7 +67,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
                       leading: Icon(n['isPinned'] == true ? Icons.push_pin : Icons.campaign_outlined, color: n['read'] == true ? Colors.grey : Theme.of(context).colorScheme.primary),
                       title: Text('${n['title']}', style: TextStyle(fontWeight: n['read'] == true ? FontWeight.normal : FontWeight.w700)),
                       subtitle: Text('${dmy(n['publishedAt'])} · ${'${n['content']}'.replaceAll('\n', ' ')}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                      trailing: n['requireAck'] == true && n['acknowledged'] != true ? const Chip2('Cần xác nhận', Colors.orange) : null,
+                      trailing: n['requireAck'] == true && n['acknowledged'] != true ? Chip2(tr('Cần xác nhận'), Colors.orange) : null,
                       onTap: () => _open(n),
                     );
                   },

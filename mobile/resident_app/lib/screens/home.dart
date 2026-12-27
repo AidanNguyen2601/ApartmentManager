@@ -25,11 +25,11 @@ class ApartmentGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Chọn căn hộ')),
+        appBar: AppBar(title: Text(tr('Chọn căn hộ'))),
         body: AsyncView<List<Apt>>(
           load: _load,
           builder: (context, list, _) {
-            if (list.isEmpty) return const EmptyState('Tài khoản chưa gắn với căn hộ nào. Liên hệ Ban quản lý.', icon: Icons.home_outlined);
+            if (list.isEmpty) return EmptyState(tr('Tài khoản chưa gắn với căn hộ nào. Liên hệ Ban quản lý.'), icon: Icons.home_outlined);
             WidgetsBinding.instance.addPostFrameCallback((_) async {
               if (!context.mounted) return;
               final saved = await api.savedApartment();
@@ -41,7 +41,7 @@ class ApartmentGate extends StatelessWidget {
                 for (final a in list)
                   ListTile(
                     leading: const CircleAvatar(child: Icon(Icons.home)),
-                    title: Text('Căn ${a['code']}'),
+                    title: Text(tr('Căn {0}', [a['code']])),
                     subtitle: Text('${a['projectName']} · ${a['buildingName']}'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _open(context, a),
@@ -81,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Căn ${widget.apt['code']}'),
+          Text(tr('Căn {0}', [widget.apt['code']])),
           Text('${widget.apt['projectName']}', style: const TextStyle(fontSize: 12, color: Colors.white70)),
         ]),
         actions: [
@@ -95,13 +95,13 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, h, _) {
           final outstanding = (h['outstanding'] as num?) ?? 0;
           final tiles = <(IconData, String, Color, int, Widget)>[
-            (Icons.receipt_long, 'Hoá đơn', Colors.indigo, h['unpaidInvoices'] as int? ?? 0, InvoicesScreen(apartmentId: aid)),
-            (Icons.support_agent, 'Phản ánh', Colors.deepOrange, h['openTickets'] as int? ?? 0, TicketsScreen(apartmentId: aid)),
-            (Icons.pool, 'Tiện ích', Colors.teal, h['upcomingBookings'] as int? ?? 0, AmenitiesScreen(apartmentId: aid)),
-            (Icons.campaign, 'Thông báo BQL', Colors.purple, h['unreadNotices'] as int? ?? 0, NoticesScreen(apartmentId: aid)),
-            (Icons.badge, 'Khách', Colors.blue, 0, VisitsScreen(apartmentId: aid)),
-            (Icons.inventory_2, 'Bưu phẩm', Colors.brown, h['pendingParcels'] as int? ?? 0, ParcelsScreen(apartmentId: aid)),
-            (Icons.family_restroom, 'Hộ gia đình & xe', Colors.green, 0, HouseholdScreen(apartmentId: aid)),
+            (Icons.receipt_long, tr('Hoá đơn'), Colors.indigo, h['unpaidInvoices'] as int? ?? 0, InvoicesScreen(apartmentId: aid)),
+            (Icons.support_agent, tr('Phản ánh'), Colors.deepOrange, h['openTickets'] as int? ?? 0, TicketsScreen(apartmentId: aid)),
+            (Icons.pool, tr('Tiện ích'), Colors.teal, h['upcomingBookings'] as int? ?? 0, AmenitiesScreen(apartmentId: aid)),
+            (Icons.campaign, tr('Thông báo BQL'), Colors.purple, h['unreadNotices'] as int? ?? 0, NoticesScreen(apartmentId: aid)),
+            (Icons.badge, tr('Khách'), Colors.blue, 0, VisitsScreen(apartmentId: aid)),
+            (Icons.inventory_2, tr('Bưu phẩm'), Colors.brown, h['pendingParcels'] as int? ?? 0, ParcelsScreen(apartmentId: aid)),
+            (Icons.family_restroom, tr('Hộ gia đình & xe'), Colors.green, 0, HouseholdScreen(apartmentId: aid)),
           ];
           return ListView(padding: const EdgeInsets.all(16), children: [
             Card(
@@ -115,11 +115,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(outstanding > 0 ? 'Cần thanh toán' : 'Không có khoản phải trả'),
+                        Text(outstanding > 0 ? tr('Cần thanh toán') : tr('Không có khoản phải trả')),
                         if (outstanding > 0) Text(money(outstanding), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
                       ]),
                     ),
-                    if (outstanding > 0) const Text('Quét VietQR ›'),
+                    if (outstanding > 0) Text(tr('Quét VietQR ›')),
                   ]),
                 ),
               ),
@@ -156,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               ListTile(
                 leading: const Icon(Icons.phone_in_talk),
-                title: const Text('Hotline Ban quản lý'),
+                title: Text(tr('Hotline Ban quản lý')),
                 subtitle: Text('${widget.apt['hotline']}'),
                 onTap: () => launchUrl(Uri.parse('tel:${widget.apt['hotline'].toString().replaceAll(' ', '')}')),
               ),

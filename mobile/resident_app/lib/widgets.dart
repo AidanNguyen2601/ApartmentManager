@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 
 /// Tải dữ liệu bằng Future, có vòng chờ, báo lỗi + thử lại, kéo để làm mới.
 class AsyncView<T> extends StatefulWidget {
@@ -38,7 +39,7 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
                 const SizedBox(height: 12),
                 Text('${snap.error}', textAlign: TextAlign.center),
                 const SizedBox(height: 12),
-                FilledButton.tonal(onPressed: _reload, child: const Text('Thử lại')),
+                FilledButton.tonal(onPressed: _reload, child: Text(tr('Thử lại'))),
               ]),
             ),
           );
@@ -91,18 +92,39 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
   return false;
 }
 
-Future<bool> confirmDialog(BuildContext context, String message, {String yes = 'Đồng ý'}) async =>
+Future<bool> confirmDialog(BuildContext context, String message, {String? yes}) async =>
     await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Huỷ'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes ?? tr('Đồng ý'))),
         ],
       ),
     ) ==
     true;
+
+/// Nút chuyển ngôn ngữ Tiếng Việt / English (lưu trên máy, gửi kèm mọi yêu cầu lên máy chủ).
+class LanguageSwitch extends StatelessWidget {
+  const LanguageSwitch({super.key, this.onChanged});
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<String>(
+        showSelectedIcon: false,
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        segments: const [
+          ButtonSegment(value: 'vi', label: Text('Tiếng Việt')),
+          ButtonSegment(value: 'en', label: Text('English')),
+        ],
+        selected: {appLang.value},
+        onSelectionChanged: (s) async {
+          await setLanguage(s.first);
+          onChanged?.call();
+        },
+      );
+}
 
 /// Ảnh từ API cần token (mã VietQR, QR mã khách).
 class AuthImage extends StatelessWidget {

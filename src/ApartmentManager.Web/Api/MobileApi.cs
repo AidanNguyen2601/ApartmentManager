@@ -44,7 +44,7 @@ public static class MobileApi
         var g = api.MapGroup("").RequireAuthorization().AddEndpointFilter(async (ctx, next) =>
         {
             var me = ctx.HttpContext.RequestServices.GetRequiredService<ICurrentUser>();
-            return me.IsResident ? await next(ctx) : Results.Json(new { message = "API dành cho tài khoản cư dân." }, statusCode: 403);
+            return me.IsResident ? await next(ctx) : Results.Json(new { message = T("API dành cho tài khoản cư dân.") }, statusCode: 403);
         });
 
         g.MapGet("/me", async (ICurrentUser me, AuthService auth) =>
@@ -55,7 +55,7 @@ public static class MobileApi
         g.MapPost("/me/password", async (ChangePasswordRequest r, ICurrentUser me, AuthService auth) =>
         {
             await auth.ChangePasswordAsync(me.RequireUserId(), r.CurrentPassword, r.NewPassword);
-            return Results.Ok(new { message = "Đã đổi mật khẩu. Vui lòng đăng nhập lại." });
+            return Results.Ok(new { message = T("Đã đổi mật khẩu. Vui lòng đăng nhập lại.") });
         });
 
         // ---------------- Căn hộ & trang chủ ----------------
@@ -90,11 +90,11 @@ public static class MobileApi
         g.MapGet("/apartments/{aid:guid}/invoices", (Guid aid, BillingService s) => s.MyInvoicesAsync(aid));
         g.MapGet("/invoices/{id:guid}", (Guid id, BillingService s) => s.GetInvoiceAsync(id));
         g.MapGet("/invoices/{id:guid}/qr", async (Guid id, BillingService s) =>
-            await s.PaymentQrAsync(id) is { } qr ? Results.Ok(qr) : Results.Json(new { message = "Hoá đơn đã thanh toán hoặc BQL chưa khai báo tài khoản nhận tiền." }, statusCode: 404));
+            await s.PaymentQrAsync(id) is { } qr ? Results.Ok(qr) : Results.Json(new { message = T("Hoá đơn đã thanh toán hoặc BQL chưa khai báo tài khoản nhận tiền.") }, statusCode: 404));
         g.MapGet("/invoices/{id:guid}/qr.png", async (Guid id, BillingService s) =>
             await s.PaymentQrAsync(id) is { } qr ? Results.File(QrPng(qr.Payload), "image/png") : Results.NotFound());
         g.MapPost("/invoices/{id:guid}/report-transfer", async (Guid id, ReportTransferRequest r, BillingService s) =>
-            new { id = await s.ReportTransferAsync(id, r.Amount, r.Reference, r.Note), message = "Đã gửi BQL. Hoá đơn sẽ cập nhật khi kế toán xác nhận." });
+            new { id = await s.ReportTransferAsync(id, r.Amount, r.Reference, r.Note), message = T("Đã gửi BQL. Hoá đơn sẽ cập nhật khi kế toán xác nhận.") });
 
         // ---------------- Phản ánh ----------------
         g.MapGet("/catalog/{category}", (CatalogCategory category, CatalogService c) => c.ItemsAsync(category, activeOnly: true));

@@ -9,19 +9,19 @@ class ParcelsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Bưu phẩm')),
+        appBar: AppBar(title: Text(tr('Bưu phẩm'))),
         body: AsyncView<List>(
           load: () async => await api.get('/apartments/$apartmentId/parcels') as List,
           builder: (context, list, _) => list.isEmpty
-              ? const EmptyState('Không có bưu phẩm.', icon: Icons.inventory_2_outlined)
+              ? EmptyState(tr('Không có bưu phẩm.'), icon: Icons.inventory_2_outlined)
               : ListView(children: [
                   for (final p in list.cast<Map>())
                     ListTile(
                       leading: Icon(Icons.inventory_2, color: p['status'] == 'Received' ? Colors.orange : Colors.grey),
-                      title: Text('${p['carrier'] ?? 'Bưu phẩm'}${p['description'] != null ? ' · ${p['description']}' : ''}'),
-                      subtitle: Text('Nhận lúc ${dmy(p['receivedAt'], time: true)}${p['trackingNo'] != null ? ' · ${p['trackingNo']}' : ''}'
-                          '${p['pickedUpBy'] != null ? '\nĐã giao cho ${p['pickedUpBy']} ${dmy(p['pickedUpAt'], time: true)}' : ''}'),
-                      trailing: p['status'] == 'Received' ? const Chip2('Chờ nhận tại quầy', Colors.orange) : const Chip2('Đã nhận', Colors.green),
+                      title: Text('${p['carrier'] ?? tr('item|Bưu phẩm')}${p['description'] != null ? ' · ${p['description']}' : ''}'),
+                      subtitle: Text('${tr('Nhận lúc {0}', [dmy(p['receivedAt'], time: true)])}${p['trackingNo'] != null ? ' · ${p['trackingNo']}' : ''}'
+                          '${p['pickedUpBy'] != null ? '\n${tr('Đã giao cho {0} {1}', [p['pickedUpBy'], dmy(p['pickedUpAt'], time: true)])}' : ''}'),
+                      trailing: p['status'] == 'Received' ? Chip2(tr('Chờ nhận tại quầy'), Colors.orange) : Chip2(tr('Đã nhận'), Colors.green),
                     ),
                 ]),
         ),
@@ -34,28 +34,28 @@ class HouseholdScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Hộ gia đình & phương tiện')),
+        appBar: AppBar(title: Text(tr('Hộ gia đình & phương tiện'))),
         body: AsyncView<Map>(
           load: () async => await api.get('/apartments/$apartmentId/household') as Map,
           builder: (context, h, _) => ListView(padding: const EdgeInsets.all(8), children: [
-            const ListTile(title: Text('Nhân khẩu', style: TextStyle(fontWeight: FontWeight.w700))),
+            ListTile(title: Text(tr('Nhân khẩu'), style: const TextStyle(fontWeight: FontWeight.w700))),
             for (final m in (h['members'] as List).cast<Map>())
               ListTile(
                 leading: Icon(m['isHouseholder'] == true ? Icons.person : Icons.person_outline),
                 title: Text('${m['fullName']}'),
-                subtitle: Text('${m['role']}${m['isHouseholder'] == true ? ' · chủ hộ' : ''}'),
+                subtitle: Text('${m['role']}${m['isHouseholder'] == true ? ' · ${tr('chủ hộ')}' : ''}'),
                 trailing: m['hasAppAccount'] == true ? const Icon(Icons.phone_android, color: Colors.green) : null,
               ),
-            const ListTile(title: Text('Phương tiện', style: TextStyle(fontWeight: FontWeight.w700))),
+            ListTile(title: Text(tr('Phương tiện'), style: const TextStyle(fontWeight: FontWeight.w700))),
             for (final v in (h['vehicles'] as List).cast<Map>())
               ListTile(
                 leading: Icon(v['type'] == 'Ô tô' ? Icons.directions_car : Icons.two_wheeler),
                 title: Text('${v['plate']}'.isEmpty ? '${v['type']}' : '${v['plate']}'),
-                subtitle: Text('${v['type']} · ${v['brand'] ?? ''} ${v['color'] ?? ''}${v['cardNo'] != null ? ' · thẻ ${v['cardNo']}' : ''}'),
+                subtitle: Text('${v['type']} · ${v['brand'] ?? ''} ${v['color'] ?? ''}${v['cardNo'] != null ? ' · ${tr('thẻ {0}', [v['cardNo']])}' : ''}'),
               ),
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Cần thay đổi nhân khẩu hoặc đăng ký xe? Liên hệ Ban quản lý hoặc gửi Phản ánh loại "Bãi xe".', style: TextStyle(color: Colors.grey)),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(tr('Cần thay đổi nhân khẩu hoặc đăng ký xe? Liên hệ Ban quản lý hoặc gửi Phản ánh loại "Bãi xe".'), style: const TextStyle(color: Colors.grey)),
             ),
           ]),
         ),
@@ -74,13 +74,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Thông báo'), actions: [
+        appBar: AppBar(title: Text(tr('Thông báo')), actions: [
           TextButton(
             onPressed: () async {
               await runAction(context, () => api.post('/notifications/read-all'));
               setState(() => _key++);
             },
-            child: const Text('Đọc hết', style: TextStyle(color: Colors.white)),
+            child: Text(tr('Đọc hết'), style: const TextStyle(color: Colors.white)),
           ),
         ]),
         body: AsyncView<Map>(
@@ -88,7 +88,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           load: () async => await api.get('/notifications', {'page': '1'}) as Map,
           builder: (context, data, reload) {
             final items = (data['items'] as List).cast<Map>();
-            if (items.isEmpty) return const EmptyState('Chưa có thông báo.', icon: Icons.notifications_none);
+            if (items.isEmpty) return EmptyState(tr('Chưa có thông báo.'), icon: Icons.notifications_none);
             return ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const Divider(height: 1),

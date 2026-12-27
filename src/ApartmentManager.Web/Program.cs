@@ -149,7 +149,17 @@ var localization = new RequestLocalizationOptions()
     .AddSupportedCultures(ApartmentManager.Web.Localization.L10n.Supported)
     .AddSupportedUICultures(ApartmentManager.Web.Localization.L10n.Supported);
 // Chỉ theo lựa chọn của người dùng (cookie), không theo ngôn ngữ trình duyệt: máy Windows tiếng Anh vẫn mặc định tiếng Việt
-localization.RequestCultureProviders = [new Microsoft.AspNetCore.Localization.CookieRequestCultureProvider()];
+// Riêng API /api (app cư dân): theo header Accept-Language app gửi lên ("en" → tiếng Anh), không có thì tiếng Việt
+localization.RequestCultureProviders =
+[
+    new Microsoft.AspNetCore.Localization.CustomRequestCultureProvider(ctx => Task.FromResult(
+        ctx.Request.Path.StartsWithSegments("/api")
+            ? new Microsoft.AspNetCore.Localization.ProviderCultureResult(
+                ctx.Request.Headers.AcceptLanguage.ToString().StartsWith("en", StringComparison.OrdinalIgnoreCase)
+                    ? ApartmentManager.Web.Localization.L10n.English : ApartmentManager.Web.Localization.L10n.Vietnamese)
+            : null)),
+    new Microsoft.AspNetCore.Localization.CookieRequestCultureProvider(),
+];
 app.UseRequestLocalization(localization);
 app.UseMiddleware<ApiExceptionMiddleware>();
 app.UseCors("mobile");

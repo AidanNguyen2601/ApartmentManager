@@ -17,13 +17,15 @@ public sealed class ApiExceptionMiddleware(RequestDelegate next, ILogger<ApiExce
         catch (AppException ex) when (ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/files"))
         {
             ctx.Response.StatusCode = ex switch { NotFoundException => 404, ForbiddenException => 403, _ => 400 };
-            await ctx.Response.WriteAsJsonAsync(new { message = ex.Message, errors = (ex as ValidationException)?.Errors });
+            // Dịch theo ngôn ngữ của yêu cầu (app cư dân gửi Accept-Language; web theo cookie)
+            var errors = (ex as ValidationException)?.Errors.ToDictionary(e => e.Key, e => e.Value.Select(T).ToArray());
+            await ctx.Response.WriteAsJsonAsync(new { message = T(ex.Message), errors });
         }
         catch (Exception ex) when (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Response.HasStarted)
         {
             log.LogError(ex, "Lỗi API {Path}", ctx.Request.Path);
             ctx.Response.StatusCode = 500;
-            await ctx.Response.WriteAsJsonAsync(new { message = "Lỗi hệ thống, vui lòng thử lại sau." });
+            await ctx.Response.WriteAsJsonAsync(new { message = T("Lỗi hệ thống, vui lòng thử lại sau.") });
         }
     }
 }
