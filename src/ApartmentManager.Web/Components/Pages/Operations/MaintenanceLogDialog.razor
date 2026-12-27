@@ -1,0 +1,46 @@
+@inherits AppPage
+@inject OperationsService Svc
+<MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
+    <TitleContent>Ghi nhật ký bảo trì · @_title</TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="6"><MudDatePicker @bind-Date="_date" Label="Ngày thực hiện" Variant="Variant.Outlined" MaxDate="Fmt.NowLocal.Date" /></MudItem>
+            <MudItem xs="6"><MudSelect T="string" @bind-Value="_kind" Label="Loại" Variant="Variant.Outlined">
+                <MudSelectItem Value="@("Định kỳ")">Định kỳ</MudSelectItem><MudSelectItem Value="@("Sửa chữa")">Sửa chữa</MudSelectItem><MudSelectItem Value="@("Kiểm định")">Kiểm định</MudSelectItem></MudSelect></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_content" Label="Nội dung công việc" Lines="3" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_by" Label="Người / đơn vị thực hiện" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="_cost" Label="Chi phí (đ)" Format="N0" Min="0" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_result" Label="Kết quả" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSelect T="AssetStatus?" @bind-Value="_newStatus" Label="Cập nhật trạng thái thiết bị" Variant="Variant.Outlined" Clearable="true">
+                @foreach (var s in Enum.GetValues<AssetStatus>()) { <MudSelectItem T="AssetStatus?" Value="s">@OperationsService.StatusName(s)</MudSelectItem> }</MudSelect></MudItem>
+        </MudGrid>
+        @if (_planId is not null) { <MudText Typo="Typo.caption" Class="muted">Theo kế hoạch: hạn kế tiếp sẽ dời theo chu kỳ tính từ ngày thực hiện.</MudText> }
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton></DialogActions>
+</MudDialog>
+@code {
+    [Parameter] public EventCallback Saved { get; set; }
+    private bool _open;
+    private Guid _assetId;
+    private Guid? _planId;
+    private string _title = "", _kind = "Định kỳ";
+    private DateTime? _date;
+    private string? _content, _by, _result;
+    private decimal _cost;
+    private AssetStatus? _newStatus;
+
+    public Task OpenAsync(Guid assetId, string title, Guid? planId, string? content = null)
+    {
+        (_assetId, _title, _planId, _content) = (assetId, title, planId, content);
+        _date = Fmt.NowLocal.Date; _kind = planId is null ? "Sửa chữa" : "Định kỳ"; _by = Me.FullName; _cost = 0; _result = "Đạt"; _newStatus = null;
+        _open = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task Save()
+    {
+        if (await Run(() => Svc.LogAsync(_assetId, _planId, Fmt.FromPicker(_date) ?? Fmt.Today, _kind, _content ?? "", _by, _cost, _result, _newStatus), "Đã ghi nhật ký"))
+        { _open = false; await Saved.InvokeAsync(); }
+    }
+}

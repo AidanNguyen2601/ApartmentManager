@@ -1,0 +1,26 @@
+name: resident_app
+description: "App Cư dân - Quản lý chung cư: hoá đơn & VietQR, phản ánh, tiện ích, thông báo, khách, bưu phẩm."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.7.0
+  http_parser: ^4.1.2
+  image_picker: ^1.1.2
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

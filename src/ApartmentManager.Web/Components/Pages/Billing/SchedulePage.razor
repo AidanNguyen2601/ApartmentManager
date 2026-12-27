@@ -1,0 +1,68 @@
+@page "/billing/schedule"
+@inherits AppPage
+@inject BillingService Svc
+<PageTitle2 Title="Bảng giá" Subtitle="Đơn giá áp dụng khi lập hoá đơn. Thay đổi chỉ ảnh hưởng các kỳ lập sau." />
+@if (_m is null) { <MudProgressLinear Indeterminate /> return; }
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Đơn giá</MudText>
+            @foreach (var (code, name, unit) in FeeCodes.Rated)
+            {
+                <MudNumericField T="decimal" Value="_rates.GetValueOrDefault(code)" ValueChanged="v => _rates[code] = v" Label="@name" Format="N0" Min="0"
+                                 Adornment="Adornment.End" AdornmentText="@unit" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" ReadOnly="!_edit" />
+            }
+            <MudText Typo="Typo.caption" Class="muted">Điện để 0 nếu cư dân ký hợp đồng trực tiếp với điện lực.</MudText>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Giá nước sinh hoạt (bậc thang / căn / tháng)</MudText>
+            <MudSimpleTable Dense="true">
+                <thead><tr><th>Bậc</th><th>Đến (m³)</th><th>Đơn giá (đ/m³)</th><th></th></tr></thead>
+                <tbody>
+                @for (var i = 0; i < _tiers.Count; i++)
+                {
+                    var idx = i;
+                    <tr><td>@(idx + 1)</td>
+                        <td><MudNumericField T="decimal?" Value="_tiers[idx].UpTo" ValueChanged="v => _tiers[idx].UpTo = v" Placeholder="Không giới hạn" Variant="Variant.Text" Margin="Margin.Dense" HideSpinButtons="true" ReadOnly="!_edit" /></td>
+                        <td><MudNumericField T="decimal" Value="_tiers[idx].Price" ValueChanged="v => _tiers[idx].Price = v" Format="N0" Variant="Variant.Text" Margin="Margin.Dense" HideSpinButtons="true" ReadOnly="!_edit" /></td>
+                        <td>@if (_edit) { <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => _tiers.RemoveAt(idx)" /> }</td></tr>
+                }
+                </tbody>
+            </MudSimpleTable>
+            @if (_edit) { <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _tiers.Insert(Math.Max(0, _tiers.Count - 1), new Tier { UpTo = 0, Price = 0 })">Thêm bậc</MudButton> }
+            <MudText Typo="Typo.caption" Class="muted d-block">Bậc cuối để trống "Đến" = không giới hạn. Đơn giá nên đã gồm VAT và phí bảo vệ môi trường.</MudText>
+        </MudPaper>
+        <MudPaper Outlined="true" Class="pa-4 mt-3">
+            <MudText Typo="Typo.h6" Class="mb-2">Thanh toán</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="6"><MudNumericField @bind-Value="_dueDay" Label="Hạn thanh toán (ngày của tháng sau)" Min="1" Max="28" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_prefix" Label="Tiền tố nội dung CK" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" HelperText="VD SRR → SRR2612K7F3QZ" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_note" Label="Ghi chú in trên hoá đơn" Lines="2" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+@if (_edit) { <div class="d-flex justify-end mt-3"><MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy" OnClick="Save">Lưu bảng giá</MudButton></div> }
+@code {
+    private sealed class Tier { public decimal? UpTo { get; set; } public decimal Price { get; set; } }
+    private ScheduleView? _m;
+    private Dictionary<string, decimal> _rates = [];
+    private List<Tier> _tiers = [];
+    private int _dueDay;
+    private string _prefix = "";
+    private string? _note;
+    private bool _edit => Can(Permissions.BillingManage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is null) return;
+        _m = await Load(() => Svc.GetScheduleAsync());
+        if (_m is null) return;
+        _rates = new(_m.Rates); _tiers = _m.WaterTiers.Select(t => new Tier { UpTo = t.UpToM3, Price = t.UnitPrice }).ToList();
+        _dueDay = _m.DueDay; _prefix = _m.TransferPrefix; _note = _m.InvoiceNote;
+    }
+
+    private Task Save() => Run(() => Svc.SaveScheduleAsync(new ScheduleView(_m!.ProjectId, _rates, _tiers.Select(t => new WaterTier(t.UpTo, t.Price)).ToList(), _dueDay, _prefix, _note)), "Đã lưu bảng giá");
+}

@@ -1,0 +1,108 @@
+@page "/"
+@inherits AppPage
+@inject IEnumerable<IDashboardContributor> Parts
+@inject ProjectService Projects
+@inject BillingService Billing
+@inject TicketService Tickets
+
+<PageTitle2 Title="@($"Xin chào, {Me.FullName}")" Subtitle="@($"Hôm nay {Fmt.NowLocal:dddd, dd/MM/yyyy}")" />
+
+@if (Me.ProjectId is not null)
+{
+    @if (_occ is not null)
+    {
+        <div class="stat-row">
+            <div class="stat stat-info"><b>@_occ.Total</b><span>Căn hộ · @_occ.TotalArea.ToString("N0") m²</span></div>
+            <div class="stat stat-success"><b>@Pct(_occ.Occupied + _occ.Rented, _occ.Total)</b><span>Tỷ lệ lấp đầy (@_occ.Occupied ở · @_occ.Rented cho thuê)</span></div>
+            @if (_period is not null)
+            {
+                <div class="stat @(_period.Total > 0 && _period.Paid / _period.Total >= 0.8m ? "stat-success" : "stat-warning")">
+                    <b>@Pct(_period.Paid, _period.Total)</b><span>Thu phí kỳ @L.Period(_period.Period): @Fmt.Money(_period.Paid) / @Fmt.Money(_period.Total)</span>
+                </div>
+            }
+            @if (_tickets is not null)
+            {
+                <div class="stat @(_tickets.Overdue > 0 ? "stat-error" : "stat-info")"><b>@_tickets.Open</b><span>Phản ánh đang mở · @_tickets.Overdue quá hạn</span></div>
+                <div class="stat stat-success"><b>@(_tickets.AvgRating is { } r ? r.ToString("0.0") + " ★" : "—")</b><span>Đánh giá TB của cư dân · @_tickets.ResolvedThisMonth xử lý tháng này</span></div>
+            }
+        </div>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-4" Outlined="true">
+                <MudText Typo="Typo.h6" Class="mb-2">Việc cần xử lý</MudText>
+                @if (_items is null) { <MudProgressLinear Indeterminate /> }
+                else
+                {
+                    <div class="todo-grid">
+                        @foreach (var i in _items.OrderByDescending(i => i.Count > 0 && i.Severity != "info").ThenByDescending(i => i.Count))
+                        {
+                            <a class="@($"todo todo-{i.Severity} {(i.Count == 0 ? "todo-zero" : "")}")" href="@i.Link">
+                                <span class="todo-count">@i.Count</span>
+                                <span class="todo-label">@i.Label</span>
+                            </a>
+                        }
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-4" Outlined="true">
+                <MudText Typo="Typo.h6" Class="mb-2">Thu phí các kỳ gần đây</MudText>
+                @if (_periods.Count == 0) { <Empty Text="Chưa có kỳ phí." /> }
+                @foreach (var p in _periods.Take(4))
+                {
+                    <div class="mb-3">
+                        <div class="d-flex"><b class="flex-grow-1">Kỳ @L.Period(p.Period)</b><StatusChip Value="L.Of(p.Status)" /></div>
+                        @if (p.Total > 0)
+                        {
+                            <MudProgressLinear Color="Color.Success" Value="@((double)(p.Paid / p.Total * 100))" Rounded="true" Size="Size.Medium" />
+                            <small class="muted">@Fmt.Money(p.Paid) / @Fmt.Money(p.Total) · @p.InvoiceCount hoá đơn</small>
+                        }
+                        else { <small class="muted">Chưa lập hoá đơn · đã ghi nước @p.WaterRead/@p.ApartmentsBillable căn</small> }
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private List<DashboardItem>? _items;
+    private ProjectService.Occupancy? _occ;
+    private List<PeriodView> _periods = [];
+    private PeriodView? _period;
+    private TicketStats? _tickets;
+
+    private static string Pct(decimal a, decimal b) => b <= 0 ? "—" : $"{a / b * 100:0}%";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is not { } pid) return;
+        var items = new List<DashboardItem>();
+        foreach (var p in Parts)
+        {
+            try { items.AddRange(await p.GetAsync(pid, default)); } catch { /* một phân hệ lỗi không làm hỏng trang chủ */ }
+        }
+        _items = items.Where(i => Visible(i.Module)).ToList();
+        _occ = await Load(() => Projects.OccupancyAsync());
+        if (Can(Permissions.BillingView))
+        {
+            _periods = await Load(() => Billing.PeriodsAsync()) ?? [];
+            _period = _periods.FirstOrDefault(p => p.Status != PeriodStatus.Draft);
+        }
+        if (Can(Permissions.TicketView)) _tickets = await Load(() => Tickets.StatsAsync());
+    }
+
+    private bool Visible(string module) => module switch
+    {
+        "residents" => Can(Permissions.ResidentView),
+        "billing" => Can(Permissions.BillingView),
+        "helpdesk" => Can(Permissions.TicketView),
+        "amenity" => Can(Permissions.AmenityManage),
+        "security" => Can(Permissions.SecurityDesk),
+        "ops" => Can(Permissions.OpsManage),
+        _ => true
+    };
+}

@@ -1,0 +1,24 @@
+@using System.Net.Http
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+@using Microsoft.JSInterop
+@using MudBlazor
+@using ApartmentManager.SharedKernel
+@using ApartmentManager.Modules.Core.Domain
+@using ApartmentManager.Modules.Core.Application
+@using ApartmentManager.Web
+@using ApartmentManager.Web.Components
+@using ApartmentManager.Web.Components.Layout
+@using ApartmentManager.Web.Components.Shared
+@attribute [Authorize]
+@using ApartmentManager.Modules.Residents
+@using ApartmentManager.Modules.Billing
+@using ApartmentManager.Modules.Helpdesk
+@using ApartmentManager.Modules.Amenities
+@using ApartmentManager.Modules.Notices
+@using ApartmentManager.Modules.Security
+@using ApartmentManager.Modules.Operations

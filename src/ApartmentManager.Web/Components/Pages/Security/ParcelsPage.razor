@@ -1,0 +1,80 @@
+@page "/security/parcels"
+@inherits AppPage
+@inject SecurityService Svc
+@inject ProjectService Projects
+<PageTitle2 Title="Bưu phẩm" Subtitle="Nhận hộ bưu phẩm, báo cư dân qua app và ghi nhận khi cư dân đến lấy">
+    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => _open = true">Nhận bưu phẩm</MudButton></Actions>
+</PageTitle2>
+<MudPaper Outlined="true" Class="pa-3">
+    <div class="toolbar">
+        <MudSelect T="ParcelStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            @foreach (var s in Enum.GetValues<ParcelStatus>()) { <MudSelectItem T="ParcelStatus?" Value="s">@SecurityService.ParcelStatusName(s)</MudSelectItem> }
+        </MudSelect>
+        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Mã căn, mã vận đơn" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Căn hộ</th><th>Đơn vị vận chuyển</th><th>Mã vận đơn</th><th>Mô tả</th><th>Kệ</th><th>Nhận lúc</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in _data?.Items ?? [])
+        {
+            <tr><td><b>@p.ApartmentCode</b> <small class="muted">@p.RecipientName</small></td><td>@p.Carrier</td><td>@p.TrackingNo</td><td>@p.Description</td><td>@p.Shelf</td>
+                <td class="nowrap">@Fmt.DT(p.ReceivedAt)</td><td><StatusChip Value="L.Of(p.Status)" /> @if (p.PickedUpBy is not null) { <small class="muted">@p.PickedUpBy @Fmt.DT(p.PickedUpAt)</small> }</td>
+                <td class="nowrap">@if (p.Status == ParcelStatus.Received)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="() => HandOver(p, false)">Giao</MudButton>
+                    <MudButton Size="Size.Small" OnClick="() => HandOver(p, true)">Hoàn</MudButton>
+                }</td></tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    @if (_data is { Total: 0 }) { <Empty Text="Không có bưu phẩm." /> }
+    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+</MudPaper>
+<MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
+    <TitleContent>Nhận bưu phẩm</TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="6"><MudAutocomplete T="ApartmentItem" @bind-Value="_apt" SearchFunc="SearchApts" ToStringFunc="@(a => a?.Code ?? "")" Label="Căn hộ" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_recipient" Label="Người nhận ghi trên kiện" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudAutocomplete T="string" @bind-Value="_carrier" SearchFunc="SearchCarrier" CoerceValue="true" Label="Đơn vị vận chuyển" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_tracking" Label="Mã vận đơn" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="8"><MudTextField @bind-Value="_desc" Label="Mô tả (kích thước, số kiện)" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_shelf" Label="Vị trí kệ" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy || _apt is null" OnClick="Save">Lưu & báo cư dân</MudButton></DialogActions>
+</MudDialog>
+@code {
+    private static readonly string[] Carriers = ["Giao Hàng Nhanh", "Giao Hàng Tiết Kiệm", "Viettel Post", "VNPost", "J&T Express", "Shopee Express", "Lazada Express", "Ninja Van", "Grab / Be", "Ahamove"];
+    private PagedResult<ParcelView>? _data;
+    private ParcelStatus? _status = ParcelStatus.Received;
+    private string? _search, _carrier, _tracking, _desc, _shelf, _recipient;
+    private int _page = 1;
+    private bool _open;
+    private ApartmentItem? _apt;
+    private List<ApartmentItem>? _apts;
+
+    protected override Task OnInitializedAsync() => Me.ProjectId is null ? Task.CompletedTask : Reload();
+    private async Task Reload() => _data = await Load(() => Svc.ParcelsAsync(_status, _search, _page, 40));
+
+    private async Task<IEnumerable<ApartmentItem>> SearchApts(string? q, CancellationToken ct)
+    {
+        _apts ??= await Projects.ApartmentOptionsAsync(ct);
+        return string.IsNullOrWhiteSpace(q) ? _apts.Take(20) : _apts.Where(a => a.Code.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase)).Take(20);
+    }
+    private Task<IEnumerable<string>> SearchCarrier(string? q, CancellationToken ct) =>
+        Task.FromResult(string.IsNullOrWhiteSpace(q) ? Carriers.AsEnumerable() : Carriers.Where(c => c.Contains(q, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task Save()
+    {
+        if (await Run(() => Svc.ReceiveParcelAsync(_apt!.Id, _carrier, _tracking, _desc, _recipient, _shelf), "Đã lưu, cư dân đã được báo"))
+        { _open = false; _apt = null; _carrier = _tracking = _desc = _shelf = _recipient = null; await Reload(); }
+    }
+
+    private async Task HandOver(ParcelView p, bool returned)
+    {
+        var who = await Prompt(returned ? "Hoàn trả bưu phẩm" : $"Giao bưu phẩm căn {p.ApartmentCode}", returned ? "Ghi chú hoàn trả" : "Tên người nhận");
+        if (who is not null && await Run(() => Svc.HandOverParcelAsync(p.Id, who, returned), "Đã cập nhật")) await Reload();
+    }
+}

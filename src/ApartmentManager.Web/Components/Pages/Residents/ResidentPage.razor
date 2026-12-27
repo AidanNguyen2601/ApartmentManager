@@ -1,0 +1,90 @@
+@page "/residents/{Id:guid}"
+@inherits AppPage
+@inject ResidentService Svc
+@if (_d is null) { <MudProgressLinear Indeterminate /> return; }
+<PageTitle2 Title="@_d.Resident.FullName" Crumb="Cư dân" Subtitle="@string.Join(" · ", new[] { _d.Resident.Phone, _d.Resident.Email }.Where(x => x is not null))">
+    <Actions><MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/residents">Danh sách</MudButton></Actions>
+</PageTitle2>
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Thông tin cá nhân</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12"><MudTextField @bind-Value="_m.FullName" Label="Họ tên" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_m.Phone" Label="Điện thoại" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_m.Email" Label="Email" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="6"><MudDatePicker Date="Fmt.ToPicker(_m.DateOfBirth)" DateChanged="d => _m.DateOfBirth = Fmt.FromPicker(d)" Label="Ngày sinh" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="6"><MudSelect T="Gender" @bind-Value="_m.Gender" Label="Giới tính" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit">
+                    <MudSelectItem Value="Gender.Unknown">—</MudSelectItem><MudSelectItem Value="Gender.Male">Nam</MudSelectItem><MudSelectItem Value="Gender.Female">Nữ</MudSelectItem></MudSelect></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_m.IdNumber" Label="CCCD / hộ chiếu" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_m.Nationality" Label="Quốc tịch" Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="!_edit" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_m.Note" Label="Ghi chú" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="2" ReadOnly="!_edit" /></MudItem>
+            </MudGrid>
+            @if (_edit) { <div class="d-flex justify-end mt-2"><MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy" OnClick="Save">Lưu</MudButton></div> }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Căn hộ</MudText>
+            @foreach (var a in _d.Apartments)
+            {
+                <a class="row-link" href="@($"/apartments/{a.ApartmentId}")">
+                    <b>@a.ApartmentCode</b><span class="flex-grow-1">@ResidentService.RoleName(a.Role)@(a.IsHouseholder ? " · chủ hộ" : "")</span>
+                    <small class="muted">@(a.MoveOutDate is null ? $"từ {Fmt.D(a.MoveInDate)}" : $"đã chuyển đi {Fmt.D(a.MoveOutDate)}")</small>
+                </a>
+            }
+        </MudPaper>
+        <MudPaper Outlined="true" Class="pa-4 mt-3">
+            <MudText Typo="Typo.h6" Class="mb-2">Tài khoản app Cư dân</MudText>
+            @if (_d.AppUserName is null)
+            {
+                <MudText Class="mb-2 muted">Chưa có tài khoản. Tên đăng nhập là số điện thoại; mật khẩu tạm gửi riêng cho cư dân, cư dân đổi khi đăng nhập lần đầu.</MudText>
+            }
+            else
+            {
+                <dl class="info"><dt>Tên đăng nhập</dt><dd><b>@_d.AppUserName</b></dd><dt>Trạng thái</dt><dd><StatusChip Text="@(_d.AppActive ? "Đang hoạt động" : "Đã khoá")" Color="@(_d.AppActive ? Color.Success : Color.Error)" /></dd></dl>
+            }
+            @if (_edit)
+            {
+                <div class="d-flex gap-2 mt-3 flex-wrap">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PhoneAndroid" Disabled="Busy" OnClick="CreateAccount">
+                        @(_d.AppUserName is null ? "Cấp tài khoản" : "Cấp lại mật khẩu")</MudButton>
+                    @if (_d.AppUserName is not null)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="@(_d.AppActive ? Color.Error : Color.Success)" OnClick="ToggleActive">@(_d.AppActive ? "Khoá tài khoản" : "Mở khoá")</MudButton>
+                    }
+                </div>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private ResidentDetail? _d;
+    private Resident _m = new();
+    private bool _edit => Can(Permissions.ResidentManage);
+
+    protected override Task OnParametersSetAsync() => Reload();
+
+    private async Task Reload()
+    {
+        _d = await Load(() => Svc.GetAsync(Id));
+        if (_d is null) return;
+        var r = _d.Resident;
+        _m = new Resident { Id = r.Id, FullName = r.FullName, Phone = r.Phone, Email = r.Email, DateOfBirth = r.DateOfBirth, Gender = r.Gender, IdNumber = _d.IdDisplay, Nationality = r.Nationality, Note = r.Note };
+    }
+
+    private async Task Save() { if (await Run(() => Svc.SaveAsync(_m), "Đã lưu")) await Reload(); }
+
+    private async Task CreateAccount()
+    {
+        (string UserName, string Password) acc = default;
+        if (await Run(async () => acc = await Svc.CreateAppAccountAsync(Id)))
+        {
+            await Dialogs.ShowMessageBoxAsync("Tài khoản app Cư dân", $"Tên đăng nhập: {acc.UserName} — mật khẩu tạm: {acc.Password}. Gửi riêng cho cư dân (SMS/Zalo); cư dân phải đổi mật khẩu khi đăng nhập lần đầu.");
+            await Reload();
+        }
+    }
+
+    private async Task ToggleActive() { if (await Run(() => Svc.SetAppAccountActiveAsync(Id, !_d!.AppActive), "Đã cập nhật")) await Reload(); }
+}

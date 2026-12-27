@@ -1,0 +1,112 @@
+@page "/notices"
+@inherits AppPage
+@inject NoticeService Svc
+@inject CatalogService Catalog
+@inject ProjectService Projects
+<PageTitle2 Title="Thông báo cư dân" Subtitle="Soạn, đăng thông báo tới toàn dự án hoặc từng toà; cư dân nhận trên app và có thể xác nhận đã đọc">
+    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Soạn thông báo</MudButton></Actions>
+</PageTitle2>
+<MudPaper Outlined="true" Class="pa-3">
+    <div class="toolbar">
+        <MudSelect T="NoticeStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            <MudSelectItem T="NoticeStatus?" Value="NoticeStatus.Draft">Nháp</MudSelectItem><MudSelectItem T="NoticeStatus?" Value="NoticeStatus.Published">Đã đăng</MudSelectItem><MudSelectItem T="NoticeStatus?" Value="NoticeStatus.Archived">Lưu trữ</MudSelectItem>
+        </MudSelect>
+        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Tìm tiêu đề" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Tiêu đề</th><th>Loại</th><th>Phạm vi</th><th>Đăng lúc</th><th class="num">Đã đọc</th><th class="num">Xác nhận</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var n in _data?.Items ?? [])
+        {
+            <tr><td>@if (n.IsPinned) { <MudIcon Icon="@Icons.Material.Filled.PushPin" Size="Size.Small" Color="Color.Tertiary" /> } <b>@n.Title</b> @if (n.RequireAck) { <StatusChip Text="Yêu cầu xác nhận" Color="Color.Info" /> }</td>
+                <td>@n.CategoryName</td><td>@n.Scope</td><td class="nowrap">@Fmt.DT(n.PublishedAt)</td><td class="num">@n.Reads</td><td class="num">@(n.RequireAck ? n.Acks.ToString() : "")</td>
+                <td><StatusChip Value="L.Of(n.Status)" /></td>
+                <td class="nowrap">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(n.Id)" />
+                    @if (n.Status == NoticeStatus.Draft) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="() => Publish(n)">Đăng</MudButton> }
+                    @if (n.Status == NoticeStatus.Published)
+                    {
+                        <MudTooltip Text="Mức độ tiếp cận"><MudIconButton Icon="@Icons.Material.Outlined.Insights" Size="Size.Small" OnClick="() => Reach(n)" /></MudTooltip>
+                        <MudTooltip Text="Lưu trữ"><MudIconButton Icon="@Icons.Material.Outlined.Archive" Size="Size.Small" OnClick="() => Archive(n)" /></MudTooltip>
+                    }
+                </td></tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    @if (_data is { Total: 0 }) { <Empty Text="Chưa có thông báo." /> }
+    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+</MudPaper>
+<MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
+    <TitleContent>Thông báo</TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12"><MudTextField @bind-Value="_title" Label="Tiêu đề" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12" sm="4"><MudSelect T="Guid?" @bind-Value="_cat" Label="Loại" Variant="Variant.Outlined" Clearable="true">
+                @foreach (var c in _cats) { <MudSelectItem T="Guid?" Value="c.Id">@c.Name</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="12" sm="5"><MudSelect T="Guid" @bind-SelectedValues="_buildingsSel" MultiSelection="true" Label="Toà nhận (bỏ trống = toàn dự án)" Variant="Variant.Outlined">
+                @foreach (var b in _buildings) { <MudSelectItem T="Guid" Value="b.Id">@b.Name</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="12" sm="3"><MudDatePicker Date="Fmt.ToPicker(_expire)" DateChanged="d => _expire = Fmt.FromPicker(d)" Label="Hết hiệu lực" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_content" Label="Nội dung" Lines="8" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudSwitch @bind-Value="_pinned" Label="Ghim lên đầu" Color="Color.Primary" /></MudItem>
+            <MudItem xs="6"><MudSwitch @bind-Value="_ack" Label="Yêu cầu cư dân xác nhận đã đọc" Color="Color.Primary" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu nháp</MudButton></DialogActions>
+</MudDialog>
+@code {
+    private PagedResult<NoticeListItem>? _data;
+    private List<CatalogItem> _cats = [];
+    private List<BuildingItem> _buildings = [];
+    private NoticeStatus? _status;
+    private string? _search;
+    private int _page = 1;
+    private bool _open, _pinned, _ack;
+    private Guid _id;
+    private string? _title, _content;
+    private Guid? _cat;
+    private IReadOnlyCollection<Guid> _buildingsSel = [];
+    private DateOnly? _expire;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is null) return;
+        _cats = await Catalog.ItemsAsync(CatalogCategory.NoticeCategory, activeOnly: true);
+        _buildings = await Load(() => Projects.BuildingsAsync()) ?? [];
+        await Reload();
+    }
+
+    private async Task Reload() => _data = await Load(() => Svc.ListAsync(_status, _search, _page, 30));
+
+    private async Task Edit(Guid? id)
+    {
+        if (id is { } x)
+        {
+            var e = await Load(() => Svc.GetForEditAsync(x));
+            if (e is null) return;
+            (_id, _title, _content, _cat, _buildingsSel, _pinned, _ack, _expire) = (e.Id, e.Title, e.Content, e.CategoryId, e.BuildingIds.ToList(), e.IsPinned, e.RequireAck, e.ExpireOn);
+        }
+        else (_id, _title, _content, _cat, _buildingsSel, _pinned, _ack, _expire) = (Guid.Empty, null, null, null, new List<Guid>(), false, false, null);
+        _open = true;
+    }
+
+    private async Task Save()
+    {
+        if (await Run(() => Svc.SaveAsync(new NoticeEdit(_id, _title ?? "", _content ?? "", _cat, _buildingsSel.ToList(), _pinned, _ack, _expire)), "Đã lưu")) { _open = false; await Reload(); }
+    }
+
+    private async Task Publish(NoticeListItem n)
+    {
+        if (!await Confirm($"Đăng \"{n.Title}\" tới {n.Scope.ToLowerInvariant()}? Cư dân sẽ nhận thông báo đẩy.", "Đăng")) return;
+        var count = 0;
+        if (await Run(async () => count = await Svc.PublishAsync(n.Id))) { Snackbar.Add($"Đã đăng, gửi tới {count} tài khoản cư dân.", Severity.Success); await Reload(); }
+    }
+
+    private async Task Reach(NoticeListItem n)
+    {
+        var r = await Load(() => Svc.ReachAsync(n.Id));
+        if (r is not null) await Dialogs.ShowMessageBoxAsync("Mức độ tiếp cận", $"{r.Reads}/{r.TargetUsers} tài khoản cư dân đã đọc" + (n.RequireAck ? $", {r.Acks} đã xác nhận." : "."));
+    }
+
+    private async Task Archive(NoticeListItem n) { if (await Run(() => Svc.ArchiveAsync(n.Id), "Đã lưu trữ")) await Reload(); }
+}

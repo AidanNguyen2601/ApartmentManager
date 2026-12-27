@@ -1,0 +1,55 @@
+@page "/billing/payments"
+@inherits AppPage
+@inject BillingService Svc
+<PageTitle2 Title="Thanh toán" Subtitle="Đối chiếu sao kê ngân hàng với các khoản cư dân báo đã chuyển khoản, rồi xác nhận để cập nhật hoá đơn" />
+<MudPaper Outlined="true" Class="pa-3">
+    <div class="toolbar">
+        <MudChipSet T="PaymentStatus?" SelectedValue="_status" SelectedValueChanged="s => { _status = s; _page = 1; return Reload(); }" SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
+            <MudChip T="PaymentStatus?" Value="PaymentStatus.PendingConfirm" Color="Color.Warning">Chờ xác nhận</MudChip>
+            <MudChip T="PaymentStatus?" Value="PaymentStatus.Confirmed" Color="Color.Success">Đã xác nhận</MudChip>
+            <MudChip T="PaymentStatus?" Value="PaymentStatus.Rejected" Color="Color.Error">Từ chối</MudChip>
+        </MudChipSet>
+        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Mã căn, mã hoá đơn, mã GD" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+    </div>
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Thời điểm</th><th>Căn hộ</th><th>Hoá đơn</th><th class="num">Số tiền</th><th>Hình thức</th><th>Mã GD / ghi chú</th><th>Người báo</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in _data?.Items ?? [])
+        {
+            <tr>
+                <td class="nowrap">@Fmt.DT(p.CreatedAt)</td><td><b>@p.ApartmentCode</b></td><td><a href="@($"/billing/invoices/{p.InvoiceId}")">@p.InvoiceCode</a></td>
+                <td class="num"><b>@Fmt.Money(p.Amount)</b></td><td>@BillingService.MethodName(p.Method)</td><td>@p.Reference <small class="muted">@p.Note</small></td>
+                <td>@p.ReportedByName</td><td><StatusChip Value="L.Of(p.Status)" /></td>
+                <td class="nowrap">@if (p.Status == PaymentStatus.PendingConfirm && Can(Permissions.BillingCollect))
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="() => Confirm(p)">Xác nhận</MudButton>
+                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => Reject(p)">Từ chối</MudButton>
+                }</td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    @if (_data is { Total: 0 }) { <Empty Text="Không có khoản thanh toán." /> }
+    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+</MudPaper>
+@code {
+    private PagedResult<PaymentView>? _data;
+    private PaymentStatus? _status = PaymentStatus.PendingConfirm;
+    private string? _search;
+    private int _page = 1;
+    protected override Task OnInitializedAsync() => Me.ProjectId is null ? Task.CompletedTask : Reload();
+    private async Task Reload() => _data = await Load(() => Svc.PaymentsAsync(_status, null, _search, _page, 40));
+
+    private async Task Confirm(PaymentView p)
+    {
+        var bankRef = await Prompt($"Xác nhận {Fmt.Money(p.Amount)} — {p.InvoiceCode}", "Mã giao dịch trên sao kê (không bắt buộc)", required: false);
+        if (bankRef is not null && await Run(() => Svc.ConfirmPaymentAsync(p.Id, bankRef), "Đã xác nhận, hoá đơn đã cập nhật")) await Reload();
+    }
+
+    private async Task Reject(PaymentView p)
+    {
+        var reason = await Prompt("Từ chối", "Lý do (cư dân sẽ thấy)");
+        if (reason is not null && await Run(() => Svc.RejectPaymentAsync(p.Id, reason), "Đã từ chối")) await Reload();
+    }
+}

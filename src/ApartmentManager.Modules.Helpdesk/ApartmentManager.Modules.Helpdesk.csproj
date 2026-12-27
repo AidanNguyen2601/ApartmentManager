@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ApartmentManager.SharedKernel\ApartmentManager.SharedKernel.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Core\ApartmentManager.Modules.Core.csproj" />
+  </ItemGroup>
+</Project>

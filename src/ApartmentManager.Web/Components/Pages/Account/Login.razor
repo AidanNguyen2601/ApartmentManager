@@ -1,0 +1,31 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout LoginLayout
+<PageTitle>Đăng nhập · Quản lý chung cư</PageTitle>
+<div class="login-wrap">
+    <div class="login-side">
+        <div class="brand-big"><span class="brand-mark">C</span> Quản lý chung cư</div>
+        <p>Cổng làm việc của Ban quản lý: cư dân · phí & hoá đơn · phản ánh · tiện ích · an ninh · vận hành — cho nhiều dự án.</p>
+        <ul>
+            <li>Lập hoá đơn hằng tháng, cư dân trả bằng mã VietQR, kế toán xác nhận</li>
+            <li>Tiếp nhận phản ánh từ app, phân công kỹ thuật, theo dõi SLA</li>
+            <li>Khách ra vào bằng mã QR, bưu phẩm, thông báo tới từng toà</li>
+        </ul>
+    </div>
+    <form method="post" action="/account/login" class="login-card">
+        <h1>Đăng nhập</h1>
+        @if (!string.IsNullOrEmpty(Error)) { <div class="login-error">@Error</div> }
+        <label for="u">Tên đăng nhập</label>
+        <input id="u" name="userName" autocomplete="username" required autofocus />
+        <label for="p">Mật khẩu</label>
+        <input id="p" name="password" type="password" autocomplete="current-password" required />
+        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+        <button type="submit">Đăng nhập</button>
+        <p class="login-hint">Quên mật khẩu? Liên hệ quản trị hệ thống để được cấp lại.</p>
+    </form>
+</div>
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+}

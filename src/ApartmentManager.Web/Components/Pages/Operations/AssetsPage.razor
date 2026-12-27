@@ -1,0 +1,120 @@
+@page "/operations"
+@inherits AppPage
+@inject OperationsService Svc
+@inject ProjectService Projects
+@inject CatalogService Catalog
+<PageTitle2 Title="Thiết bị" Subtitle="Thang máy, máy phát, bơm, PCCC… — hồ sơ thiết bị, bảo hành, nhật ký bảo trì">
+    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm thiết bị</MudButton></Actions>
+</PageTitle2>
+<MudPaper Outlined="true" Class="pa-3">
+    <div class="toolbar">
+        <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Mã, tên thiết bị" Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="350" Class="search" />
+        <MudSelect T="Guid?" Value="_cat" ValueChanged="c => { _cat = c; _page = 1; return Reload(); }" Label="Nhóm" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            @foreach (var c in _cats) { <MudSelectItem T="Guid?" Value="c.Id">@c.Name</MudSelectItem> }
+        </MudSelect>
+        <MudSelect T="AssetStatus?" Value="_status" ValueChanged="s => { _status = s; _page = 1; return Reload(); }" Label="Trạng thái" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            @foreach (var s in Enum.GetValues<AssetStatus>()) { <MudSelectItem T="AssetStatus?" Value="s">@OperationsService.StatusName(s)</MudSelectItem> }
+        </MudSelect>
+    </div>
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Mã</th><th>Tên thiết bị</th><th>Nhóm</th><th>Vị trí</th><th>Bảo hành đến</th><th>Bảo trì gần nhất</th><th>Hạn bảo trì tới</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in _data?.Items ?? [])
+        {
+            <tr><td><b>@a.Code</b></td><td>@a.Name</td><td>@a.Category</td><td>@a.Building @a.Location</td>
+                <td class="@(a.WarrantyUntil < Fmt.Today ? "muted" : "")">@Fmt.D(a.WarrantyUntil)</td><td>@Fmt.D(a.LastMaintenance)</td>
+                <td class="@(a.NextDueOn < Fmt.Today ? "text-error" : a.NextDueOn <= Fmt.Today.AddDays(7) ? "text-warning" : "")">@Fmt.D(a.NextDueOn)</td>
+                <td><StatusChip Value="L.Of(a.Status)" /></td>
+                <td class="nowrap">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(a.Id)" />
+                    <MudTooltip Text="Ghi nhật ký"><MudIconButton Icon="@Icons.Material.Outlined.Build" Size="Size.Small" OnClick="() => OpenLog(a)" /></MudTooltip>
+                    <MudTooltip Text="Kế hoạch bảo trì"><MudIconButton Icon="@Icons.Material.Outlined.EventRepeat" Size="Size.Small" Href="@($"/operations/plans?asset={a.Id}")" /></MudTooltip>
+                </td></tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    @if (_data is { Total: 0 }) { <Empty Text="Chưa có thiết bị." /> }
+    @if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+</MudPaper>
+
+<MudPaper Outlined="true" Class="pa-3 mt-3">
+    <MudText Typo="Typo.h6" Class="mb-2">Nhật ký bảo trì gần đây</MudText>
+    <MudSimpleTable Dense="true">
+        <thead><tr><th>Ngày</th><th>Thiết bị</th><th>Loại</th><th>Nội dung</th><th>Người thực hiện</th><th class="num">Chi phí</th><th>Kết quả</th></tr></thead>
+        <tbody>
+        @foreach (var l in _logs)
+        {
+            <tr><td>@Fmt.D(l.PerformedOn)</td><td><b>@l.AssetCode</b> @l.AssetName</td><td>@l.Kind</td><td>@l.Content</td><td>@l.PerformedBy</td><td class="num">@(l.Cost > 0 ? Fmt.Money(l.Cost) : "")</td><td>@l.Result</td></tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+<MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
+    <TitleContent>Thiết bị</TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="4"><MudTextField @bind-Value="_m.Code" Label="Mã" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="8"><MudTextField @bind-Value="_m.Name" Label="Tên thiết bị" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudSelect T="Guid?" @bind-Value="_m.CategoryId" Label="Nhóm" Variant="Variant.Outlined" Clearable="true">
+                @foreach (var c in _cats) { <MudSelectItem T="Guid?" Value="c.Id">@c.Name</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="4"><MudSelect T="Guid?" @bind-Value="_m.BuildingId" Label="Toà" Variant="Variant.Outlined" Clearable="true">
+                @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_m.Location" Label="Vị trí" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_m.Manufacturer" Label="Hãng" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_m.Model" Label="Model" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudTextField @bind-Value="_m.SerialNo" Label="Số serial" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="4"><MudDatePicker Date="Fmt.ToPicker(_m.InstalledOn)" DateChanged="d => _m.InstalledOn = Fmt.FromPicker(d)" Label="Ngày lắp đặt" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="4"><MudDatePicker Date="Fmt.ToPicker(_m.WarrantyUntil)" DateChanged="d => _m.WarrantyUntil = Fmt.FromPicker(d)" Label="Bảo hành đến" Variant="Variant.Outlined" Clearable="true" /></MudItem>
+            <MudItem xs="4"><MudSelect T="Guid?" @bind-Value="_m.VendorId" Label="Đơn vị bảo trì" Variant="Variant.Outlined" Clearable="true">
+                @foreach (var p in _partners) { <MudSelectItem T="Guid?" Value="p.Id">@p.Name</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="4"><MudSelect T="AssetStatus" @bind-Value="_m.Status" Label="Trạng thái" Variant="Variant.Outlined">
+                @foreach (var s in Enum.GetValues<AssetStatus>()) { <MudSelectItem Value="s">@OperationsService.StatusName(s)</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="8"><MudTextField @bind-Value="_m.Note" Label="Ghi chú" Variant="Variant.Outlined" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton></DialogActions>
+</MudDialog>
+
+<MaintenanceLogDialog @ref="_logDlg" Saved="Reload" />
+
+@code {
+    private PagedResult<AssetListItem>? _data;
+    private List<LogView> _logs = [];
+    private List<CatalogItem> _cats = [];
+    private List<BuildingItem> _buildings = [];
+    private List<Partner> _partners = [];
+    private string? _search;
+    private Guid? _cat;
+    private AssetStatus? _status;
+    private int _page = 1;
+    private Asset _m = new();
+    private bool _open;
+    private MaintenanceLogDialog? _logDlg;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is null) return;
+        if (Nav.Uri.Contains("status=Broken")) _status = AssetStatus.Broken;
+        _cats = await Catalog.ItemsAsync(CatalogCategory.AssetCategory, activeOnly: true);
+        _buildings = await Load(() => Projects.BuildingsAsync()) ?? [];
+        _partners = await Catalog.PartnerOptionsAsync();
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        _data = await Load(() => Svc.AssetsAsync(_search, null, _cat, _status, _page, 40));
+        _logs = (await Load(() => Svc.LogsAsync(null, null, null, 1, 10)))?.Items.ToList() ?? [];
+    }
+
+    private async Task Edit(Guid? id)
+    {
+        _m = id is { } x ? await Load(() => Svc.GetAssetAsync(x)) ?? new() : new Asset { Id = Guid.Empty };
+        _open = true;
+    }
+
+    private async Task Save() { if (await Run(() => Svc.SaveAssetAsync(_m), "Đã lưu thiết bị")) { _open = false; await Reload(); } }
+    private Task OpenLog(AssetListItem a) => _logDlg!.OpenAsync(a.Id, $"{a.Code} · {a.Name}", null);
+}

@@ -1,0 +1,71 @@
+@page "/billing/meters"
+@inherits AppPage
+@inject BillingService Svc
+@inject ProjectService Projects
+<PageTitle2 Title="Ghi chỉ số đồng hồ" Subtitle="Nhập chỉ số mới; chỉ số cũ lấy tự động từ kỳ trước. Lưu theo từng toà." />
+<MudPaper Outlined="true" Class="pa-3">
+    <div class="toolbar">
+        <MudDatePicker Date="_month" DateChanged="d => { _month = d ?? _month; return Reload(); }" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Label="Kỳ" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
+        <MudSelect T="MeterKind" Value="_kind" ValueChanged="k => { _kind = k; return Reload(); }" Label="Đồng hồ" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            <MudSelectItem Value="MeterKind.Water">Nước (m³)</MudSelectItem><MudSelectItem Value="MeterKind.Electricity">Điện (kWh)</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="Guid?" Value="_building" ValueChanged="b => { _building = b; return Reload(); }" Label="Toà" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search">
+            @foreach (var b in _buildings) { <MudSelectItem T="Guid?" Value="b.Id">@b.Name</MudSelectItem> }
+        </MudSelect>
+        <span class="flex-grow-1"></span>
+        <span class="muted">Đã nhập @_rows.Count(r => r.Current is not null)/@_rows.Count căn</span>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="Busy" OnClick="Save">Lưu chỉ số</MudButton>
+    </div>
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Căn hộ</th><th>Toà</th><th class="num">Chỉ số cũ</th><th class="num">Chỉ số mới</th><th class="num">Tiêu thụ</th><th>Thay đồng hồ</th><th>Ghi chú</th></tr></thead>
+        <tbody>
+        @foreach (var r in _rows)
+        {
+            var bad = r.Current is { } c && c < r.Previous && !r.Replaced;
+            <tr class="@(bad ? "highlight" : "")">
+                <td><b>@r.Code</b></td><td>@r.Building</td>
+                <td class="num" style="width:130px"><MudNumericField T="decimal" @bind-Value="r.Previous" Variant="Variant.Text" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" ReadOnly="!r.Replaced" /></td>
+                <td class="num" style="width:130px"><MudNumericField T="decimal?" @bind-Value="r.Current" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" Error="bad" /></td>
+                <td class="num">@(r.Current is { } cur ? Math.Max(0, cur - r.Previous).ToString("0.##") : "")</td>
+                <td><MudCheckBox T="bool" @bind-Value="r.Replaced" Dense="true" Size="Size.Small" /></td>
+                <td><MudTextField T="string" @bind-Value="r.Note" Variant="Variant.Text" Margin="Margin.Dense" /></td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    @if (_rows.Count == 0) { <Empty Text="Không có căn hộ cần ghi (chỉ căn đã bàn giao / có người ở)." /> }
+</MudPaper>
+@code {
+    private sealed class Row
+    {
+        public Guid ApartmentId; public string Code = ""; public string Building = "";
+        public decimal Previous { get; set; } public decimal? Current { get; set; } public bool Replaced { get; set; } public string? Note { get; set; }
+    }
+    private DateTime? _month = new DateTime(Fmt.Today.Year, Fmt.Today.Month, 1);
+    private MeterKind _kind = MeterKind.Water;
+    private Guid? _building;
+    private List<BuildingItem> _buildings = [];
+    private List<Row> _rows = [];
+    private int PeriodValue => Period.Of(_month!.Value.Year, _month.Value.Month);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is null) return;
+        _buildings = await Load(() => Projects.BuildingsAsync()) ?? [];
+        _building = _buildings.FirstOrDefault()?.Id;
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        var data = await Load(() => Svc.MeterSheetAsync(PeriodValue, _kind, _building)) ?? [];
+        _rows = data.Select(d => new Row { ApartmentId = d.ApartmentId, Code = d.ApartmentCode, Building = d.BuildingName, Previous = d.PreviousIndex, Current = d.CurrentIndex, Replaced = d.MeterReplaced, Note = d.Note }).ToList();
+    }
+
+    private async Task Save()
+    {
+        var n = 0;
+        if (await Run(async () => n = await Svc.SaveReadingsAsync(PeriodValue, _kind, _rows.Select(r => new MeterRow(r.ApartmentId, r.Code, r.Building, r.Previous, r.Current, r.Replaced, r.Note)))))
+            Snackbar.Add($"Đã lưu {n} chỉ số.", Severity.Success);
+    }
+}

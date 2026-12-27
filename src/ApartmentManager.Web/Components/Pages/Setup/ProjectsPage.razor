@@ -1,0 +1,157 @@
+@page "/projects"
+@inherits AppPage
+@inject ProjectService Svc
+@if (Denied) { <AccessDenied /> return; }
+<PageTitle2 Title="Dự án & toà nhà" Subtitle="Thông tin dự án, tài khoản nhận tiền phí (in mã VietQR trên hoá đơn), toà nhà và sinh nhanh căn hộ">
+    <Actions>
+        @if (Can(Permissions.ProjectAll)) { <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="NewProject">Thêm dự án</MudButton> }
+    </Actions>
+</PageTitle2>
+
+<MudGrid>
+    <MudItem xs="12" md="5">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-3">@(_isNew ? "Dự án mới" : "Thông tin dự án")</MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="4"><MudTextField @bind-Value="_p.Code" Label="Mã" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="8"><MudTextField @bind-Value="_p.Name" Label="Tên dự án" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_p.Address" Label="Địa chỉ" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_p.Investor" Label="Chủ đầu tư" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_p.Hotline" Label="Hotline BQL" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="6"><MudTextField @bind-Value="_p.Email" Label="Email BQL" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12"><MudText Typo="Typo.subtitle2" Class="mt-2">Tài khoản nhận phí (VietQR)</MudText></MudItem>
+                <MudItem xs="5">
+                    <MudSelect T="string" @bind-Value="_p.BankBin" Label="Ngân hàng" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true"
+                               SelectedValuesChanged="_ => _p.BankName = Banks.FirstOrDefault(b => b.Bin == _p.BankBin).Name ?? _p.BankName">
+                        @foreach (var b in Banks) { <MudSelectItem Value="b.Bin">@b.Name (@b.Bin)</MudSelectItem> }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="7"><MudTextField @bind-Value="_p.BankAccountNo" Label="Số tài khoản" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_p.BankAccountName" Label="Tên chủ tài khoản" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="Viết hoa không dấu như trên ngân hàng" /></MudItem>
+                <MudItem xs="12"><MudSwitch @bind-Value="_p.IsActive" Label="Đang hoạt động" Color="Color.Primary" /></MudItem>
+            </MudGrid>
+            <div class="d-flex justify-end gap-2 mt-2">
+                @if (_isNew) { <MudButton OnClick="CancelNew">Huỷ</MudButton> }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy" OnClick="SaveProject">Lưu dự án</MudButton>
+            </div>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="7">
+        @if (!_isNew)
+        {
+            <MudPaper Outlined="true" Class="pa-4">
+                <div class="d-flex align-center mb-2">
+                    <MudText Typo="Typo.h6" Class="flex-grow-1">Toà nhà</MudText>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditBuilding(null)">Thêm toà</MudButton>
+                </div>
+                <MudSimpleTable Dense="true" Hover="true">
+                    <thead><tr><th>Mã</th><th>Tên</th><th class="num">Số tầng</th><th class="num">Căn hộ</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var b in _buildings)
+                    {
+                        <tr><td><b>@b.Code</b></td><td>@b.Name</td><td class="num">@b.Floors</td><td class="num">@b.Apartments</td>
+                            <td class="nowrap">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => EditBuilding(b)" />
+                                <MudTooltip Text="Sinh căn hộ"><MudIconButton Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" OnClick="() => OpenGen(b)" /></MudTooltip>
+                            </td></tr>
+                    }
+                    </tbody>
+                </MudSimpleTable>
+                @if (_buildings.Count == 0) { <Empty Text="Chưa có toà nhà. Thêm toà rồi sinh căn hộ theo tầng." /> }
+            </MudPaper>
+        }
+    </MudItem>
+</MudGrid>
+
+<MudDialog @bind-Visible="_bOpen" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
+    <TitleContent>Toà nhà</TitleContent>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <MudTextField @bind-Value="_b.Code" Label="Mã toà (VD: A)" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_b.Name" Label="Tên toà" Variant="Variant.Outlined" />
+            <MudNumericField @bind-Value="_b.Floors" Label="Số tầng" Min="1" Max="120" Variant="Variant.Outlined" />
+            <MudNumericField @bind-Value="_b.SortOrder" Label="Thứ tự" Variant="Variant.Outlined" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _bOpen = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveBuilding">Lưu</MudButton></DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_gOpen" Options="new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true }">
+    <TitleContent>Sinh căn hộ · @_gb?.Name</TitleContent>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <div class="d-flex gap-2">
+                <MudNumericField @bind-Value="_from" Label="Từ tầng" Min="1" Variant="Variant.Outlined" />
+                <MudNumericField @bind-Value="_to" Label="Đến tầng" Min="1" Variant="Variant.Outlined" />
+            </div>
+            <MudNumericField @bind-Value="_units" Label="Số căn mỗi tầng" Min="1" Max="50" Variant="Variant.Outlined" />
+            <MudNumericField @bind-Value="_area" Label="Diện tích mặc định (m²)" Min="1" Variant="Variant.Outlined" HelperText="Sửa diện tích từng căn ở trang Căn hộ" />
+            <MudAlert Severity="Severity.Info" Dense="true">Mã căn dạng @(_gb?.Code)-@_from.ToString("00").01 … @(_gb?.Code)-@_to.ToString("00").@_units.ToString("00"). Căn đã có sẽ được bỏ qua.</MudAlert>
+        </MudStack>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _gOpen = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Generate">Sinh căn hộ</MudButton></DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly (string Bin, string Name)[] Banks =
+    [
+        ("970436", "Vietcombank"), ("970415", "VietinBank"), ("970418", "BIDV"), ("970405", "Agribank"), ("970407", "Techcombank"),
+        ("970422", "MB Bank"), ("970416", "ACB"), ("970432", "VPBank"), ("970423", "TPBank"), ("970403", "Sacombank"),
+        ("970437", "HDBank"), ("970441", "VIB"), ("970443", "SHB"), ("970431", "Eximbank"), ("970426", "MSB"), ("970448", "OCB")
+    ];
+
+    private Project _p = new();
+    private bool _isNew;
+    private List<BuildingItem> _buildings = [];
+    private Building _b = new();
+    private bool _bOpen, _gOpen;
+    private BuildingItem? _gb;
+    private int _from = 2, _to = 10, _units = 8;
+    private decimal _area = 70;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Can(Permissions.ProjectManage)) { Denied = true; return; }
+        await LoadProject();
+    }
+
+    private async Task LoadProject()
+    {
+        if (Me.ProjectId is not { } pid) { _isNew = Can(Permissions.ProjectAll); return; }
+        _p = await Load(() => Svc.GetProjectAsync(pid)) ?? new();
+        _buildings = await Load(() => Svc.BuildingsAsync()) ?? [];
+    }
+
+    private void NewProject() { _isNew = true; _p = new Project { Id = Guid.Empty }; }
+    private Task CancelNew() { _isNew = false; return LoadProject(); }
+
+    private async Task SaveProject()
+    {
+        Guid id = default;
+        if (await Run(async () => id = await Svc.SaveProjectAsync(_p), "Đã lưu dự án") && _isNew)
+            Nav.NavigateTo($"/account/project/{id}?returnUrl=%2Fprojects", forceLoad: true);
+    }
+
+    private void EditBuilding(BuildingItem? b)
+    {
+        _b = b is null ? new Building { Floors = 20, SortOrder = _buildings.Count + 1 } : new Building { Id = b.Id, Code = b.Code, Name = b.Name, Floors = b.Floors, SortOrder = b.SortOrder };
+        _bOpen = true;
+    }
+
+    private async Task SaveBuilding()
+    {
+        if (await Run(() => Svc.SaveBuildingAsync(_b), "Đã lưu toà nhà")) { _bOpen = false; _buildings = await Svc.BuildingsAsync(); }
+    }
+
+    private void OpenGen(BuildingItem b) { _gb = b; _from = 2; _to = b.Floors; _gOpen = true; }
+
+    private async Task Generate()
+    {
+        var n = 0;
+        if (await Run(async () => n = await Svc.GenerateApartmentsAsync(_gb!.Id, _from, _to, _units, _area)))
+        {
+            Snackbar.Add($"Đã tạo {n} căn hộ.", Severity.Success);
+            _gOpen = false; _buildings = await Svc.BuildingsAsync();
+        }
+    }
+}

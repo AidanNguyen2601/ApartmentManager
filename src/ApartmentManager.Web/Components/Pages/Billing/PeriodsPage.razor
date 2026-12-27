@@ -1,0 +1,80 @@
+@page "/billing"
+@inherits AppPage
+@inject BillingService Svc
+<PageTitle2 Title="Kỳ phí" Subtitle="Quy trình mỗi tháng: ghi chỉ số nước/điện → lập hoá đơn nháp → kiểm tra → phát hành cho cư dân → thu phí → khoá sổ" />
+<MudPaper Outlined="true" Class="pa-3">
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Kỳ</th><th>Trạng thái</th><th class="num">Chỉ số nước</th><th class="num">Hoá đơn</th><th class="num">Phải thu</th><th class="num">Đã thu</th><th>Tỷ lệ</th><th>Phát hành</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in _periods)
+        {
+            <tr>
+                <td><b>@L.Period(p.Period)</b></td><td><StatusChip Value="L.Of(p.Status)" /></td>
+                <td class="num">@p.WaterRead / @p.ApartmentsBillable</td>
+                <td class="num"><a href="@($"/billing/invoices?period={p.Period}")">@p.InvoiceCount</a></td>
+                <td class="num">@Fmt.Money(p.Total)</td><td class="num">@Fmt.Money(p.Paid)</td>
+                <td style="min-width:120px">@if (p.Total > 0) { <MudProgressLinear Color="Color.Success" Value="@((double)(p.Paid / p.Total * 100))" Rounded="true" /> <small>@((p.Paid / p.Total * 100).ToString("0"))%</small> }</td>
+                <td>@Fmt.DT(p.IssuedAt)</td>
+                <td class="nowrap">
+                    @if (Can(Permissions.BillingManage))
+                    {
+                        @if (p.Status == PeriodStatus.Draft)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Calculate" Disabled="Busy" OnClick="() => Generate(p)">@(p.InvoiceCount > 0 ? "Lập lại" : "Lập hoá đơn")</MudButton>
+                            @if (p.InvoiceCount > 0) { <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Send" Class="ml-1" Disabled="Busy" OnClick="() => Issue(p)">Phát hành</MudButton> }
+                        }
+                        else if (p.Status == PeriodStatus.Issued)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Lock" Disabled="Busy" OnClick="() => Close(p)">Khoá sổ</MudButton>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    <div class="toolbar mt-3">
+        <MudText Typo="Typo.body2" Class="muted">Lập kỳ khác:</MudText>
+        <MudDatePicker Date="_other" DateChanged="d => _other = d" OpenTo="OpenTo.Month" FixDay="1" DateFormat="MM/yyyy" Label="Tháng" Variant="Variant.Outlined" Margin="Margin.Dense" Class="search" />
+        <MudButton Variant="Variant.Outlined" Disabled="_other is null || Busy" OnClick="GenerateOther">Lập hoá đơn kỳ này</MudButton>
+    </div>
+</MudPaper>
+@if (_result is not null)
+{
+    <MudAlert Severity="@(_result.Warnings.Count > 0 ? Severity.Warning : Severity.Success)" Class="mt-3" ShowCloseIcon="true" CloseIconClicked="() => _result = null">
+        Đã lập @_result.Invoices hoá đơn nháp, tổng @Fmt.Money(_result.Total)@(_result.Skipped > 0 ? $"; {_result.Skipped} căn không phát sinh phí" : "").
+        @foreach (var w in _result.Warnings) { <div>• @w</div> }
+        <div>Kiểm tra ở trang Hoá đơn rồi bấm Phát hành để cư dân nhận thông báo.</div>
+    </MudAlert>
+}
+@code {
+    private List<PeriodView> _periods = [];
+    private GenerateResult? _result;
+    private DateTime? _other;
+
+    protected override Task OnInitializedAsync() => Me.ProjectId is null ? Task.CompletedTask : Reload();
+    private async Task Reload() => _periods = await Load(() => Svc.PeriodsAsync()) ?? [];
+
+    private async Task Generate(PeriodView p)
+    {
+        if (p.InvoiceCount > 0 && !await Confirm($"Lập lại toàn bộ hoá đơn nháp kỳ {L.Period(p.Period)}? Các điều chỉnh tay trên hoá đơn nháp sẽ mất.", "Lập lại")) return;
+        if (await Run(async () => _result = await Svc.GenerateAsync(p.Period))) await Reload();
+    }
+
+    private async Task GenerateOther()
+    {
+        var per = Period.Of(_other!.Value.Year, _other.Value.Month);
+        if (await Run(async () => _result = await Svc.GenerateAsync(per))) await Reload();
+    }
+
+    private async Task Issue(PeriodView p)
+    {
+        if (!await Confirm($"Phát hành {p.InvoiceCount} hoá đơn kỳ {L.Period(p.Period)} ({Fmt.Money(p.Total)})? Cư dân sẽ nhận thông báo trên app; sau khi phát hành không lập lại được.", "Phát hành")) return;
+        if (await Run(() => Svc.IssueAsync(p.Period), "Đã phát hành hoá đơn")) await Reload();
+    }
+
+    private async Task Close(PeriodView p)
+    {
+        if (await Confirm($"Khoá sổ kỳ {L.Period(p.Period)}? Hoá đơn chưa thu vẫn được theo dõi ở Công nợ.", "Khoá sổ") && await Run(() => Svc.ClosePeriodAsync(p.Period), "Đã khoá sổ")) await Reload();
+    }
+}

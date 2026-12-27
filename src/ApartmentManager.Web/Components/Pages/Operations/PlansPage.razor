@@ -1,0 +1,75 @@
+@page "/operations/plans"
+@inherits AppPage
+@inject OperationsService Svc
+<PageTitle2 Title="Lịch bảo trì" Subtitle="Kế hoạch bảo trì định kỳ; hệ thống nhắc kỹ thuật trước hạn 3 ngày">
+    <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm kế hoạch</MudButton></Actions>
+</PageTitle2>
+<MudPaper Outlined="true" Class="pa-3">
+    <div class="toolbar"><MudSwitch T="bool" Value="_dueOnly" ValueChanged="v => { _dueOnly = v; return Reload(); }" Label="Chỉ quá hạn / trong 7 ngày" Color="Color.Warning" /></div>
+    <MudSimpleTable Dense="true" Hover="true">
+        <thead><tr><th>Thiết bị</th><th>Công việc</th><th class="num">Chu kỳ</th><th>Hạn kế tiếp</th><th>Hạng mục</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in _plans)
+        {
+            <tr class="@(p.IsActive ? "" : "muted")"><td><b>@p.AssetCode</b> @p.AssetName</td><td>@p.Title</td><td class="num">@p.IntervalDays ngày</td>
+                <td class="@(p.Overdue ? "text-error" : p.DueSoon ? "text-warning" : "")">@Fmt.D(p.NextDueOn) @if (p.Overdue) { <StatusChip Text="Quá hạn" Color="Color.Error" /> }</td>
+                <td class="prewrap muted" style="font-size:.8rem">@p.Checklist</td>
+                <td class="nowrap">
+                    @if (p.IsActive) { <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" OnClick="() => Done(p)">Đã thực hiện</MudButton> }
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(p)" />
+                </td></tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+    @if (_plans.Count == 0) { <Empty Text="Không có kế hoạch." Icon="@Icons.Material.Outlined.EventAvailable" /> }
+</MudPaper>
+<MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
+    <TitleContent>Kế hoạch bảo trì</TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12"><MudSelect T="Guid?" @bind-Value="_asset" Label="Thiết bị" Variant="Variant.Outlined">
+                @foreach (var a in _assets) { <MudSelectItem T="Guid?" Value="a.Id">@a.Code · @a.Name</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_title" Label="Công việc" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="_interval" Label="Chu kỳ (ngày)" Min="1" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudDatePicker @bind-Date="_next" Label="Hạn kế tiếp" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_checklist" Label="Hạng mục kiểm tra (mỗi dòng một mục)" Lines="4" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudSwitch @bind-Value="_active" Label="Đang áp dụng" Color="Color.Primary" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => _open = false">Huỷ</MudButton><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy || _asset is null" OnClick="Save">Lưu</MudButton></DialogActions>
+</MudDialog>
+<MaintenanceLogDialog @ref="_logDlg" Saved="Reload" />
+@code {
+    [SupplyParameterFromQuery(Name = "asset")] public Guid? AssetQ { get; set; }
+    private List<PlanView> _plans = [];
+    private List<AssetListItem> _assets = [];
+    private bool _dueOnly, _open, _active = true;
+    private Guid? _id, _asset;
+    private string? _title, _checklist;
+    private int _interval = 30;
+    private DateTime? _next;
+    private MaintenanceLogDialog? _logDlg;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Me.ProjectId is null) return;
+        _assets = (await Load(() => Svc.AssetsAsync(null, null, null, null, 1, 200)))?.Items.ToList() ?? [];
+        await Reload();
+    }
+
+    private async Task Reload() => _plans = await Load(() => Svc.PlansAsync(AssetQ, _dueOnly)) ?? [];
+
+    private void Edit(PlanView? p)
+    {
+        if (p is null) (_id, _asset, _title, _interval, _next, _checklist, _active) = ((Guid?)null, AssetQ ?? _assets.FirstOrDefault()?.Id, (string?)null, 30, (DateTime?)Fmt.NowLocal.Date.AddDays(30), (string?)null, true);
+        else (_id, _asset, _title, _interval, _next, _checklist, _active) = (p.Id, p.AssetId, p.Title, p.IntervalDays, p.NextDueOn.ToDateTime(TimeOnly.MinValue), p.Checklist, p.IsActive);
+        _open = true;
+    }
+
+    private async Task Save()
+    {
+        if (await Run(() => Svc.SavePlanAsync(_id, _asset!.Value, _title ?? "", _interval, Fmt.FromPicker(_next) ?? Fmt.Today, _checklist, _active), "Đã lưu kế hoạch")) { _open = false; await Reload(); }
+    }
+
+    private Task Done(PlanView p) => _logDlg!.OpenAsync(p.AssetId, $"{p.AssetCode} · {p.Title}", p.Id, p.Title);
+}

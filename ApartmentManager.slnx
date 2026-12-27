@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ApartmentManager.SharedKernel/ApartmentManager.SharedKernel.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Core/ApartmentManager.Modules.Core.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Residents/ApartmentManager.Modules.Residents.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Billing/ApartmentManager.Modules.Billing.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Helpdesk/ApartmentManager.Modules.Helpdesk.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Amenities/ApartmentManager.Modules.Amenities.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Notices/ApartmentManager.Modules.Notices.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Security/ApartmentManager.Modules.Security.csproj" />
+    <Project Path="src/ApartmentManager.Modules.Operations/ApartmentManager.Modules.Operations.csproj" />
+    <Project Path="src/ApartmentManager.Infrastructure/ApartmentManager.Infrastructure.csproj" />
+    <Project Path="src/ApartmentManager.Web/ApartmentManager.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ApartmentManager.Tests/ApartmentManager.Tests.csproj" />
+  </Folder>
+</Solution>

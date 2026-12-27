@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ApartmentManager.Modules.Core\ApartmentManager.Modules.Core.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Residents\ApartmentManager.Modules.Residents.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Billing\ApartmentManager.Modules.Billing.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Helpdesk\ApartmentManager.Modules.Helpdesk.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Amenities\ApartmentManager.Modules.Amenities.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Notices\ApartmentManager.Modules.Notices.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Security\ApartmentManager.Modules.Security.csproj" />
+    <ProjectReference Include="..\ApartmentManager.Modules.Operations\ApartmentManager.Modules.Operations.csproj" />
+  </ItemGroup>
+</Project>

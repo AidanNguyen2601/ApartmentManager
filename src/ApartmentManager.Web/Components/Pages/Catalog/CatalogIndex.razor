@@ -1,0 +1,14 @@
+@page "/catalog"
+@inherits AppPage
+<PageTitle2 Title="Danh mục" Subtitle="Danh mục dùng chung: bộ phận, chức vụ, nhà cung cấp và các danh mục nghiệp vụ (loại phản ánh, loại thông báo, nhóm thiết bị...)" />
+@if (!Can(Permissions.ProjectManage))
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">Bạn đang xem ở chế độ chỉ đọc.</MudAlert>
+}
+<MudTabs Elevation="0" Outlined="true" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-3" @bind-ActivePanelIndex="_tab">
+    <MudTabPanel Text="Danh mục nghiệp vụ" Icon="@Icons.Material.Outlined.Category"><ItemsTab /></MudTabPanel>
+    <MudTabPanel Text="Bộ phận" Icon="@Icons.Material.Outlined.AccountTree"><DepartmentsTab /></MudTabPanel>
+    <MudTabPanel Text="Chức vụ" Icon="@Icons.Material.Outlined.WorkOutline"><PositionsTab /></MudTabPanel>
+    <MudTabPanel Text="Nhà cung cấp / đối tác" Icon="@Icons.Material.Outlined.Business"><PartnersTab /></MudTabPanel>
+</MudTabs>
+@code { private int _tab; }

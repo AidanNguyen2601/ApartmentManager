@@ -1,0 +1,55 @@
+# Quản lý chung cư: PostgreSQL 19 + web BQL & API app cư dân (.NET 11).
+# Chạy: docker compose up -d --build  →  http://localhost:8170
+name: quanlychungcu
+
+services:
+  db:
+    image: postgres:19
+    container_name: qlcc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: apartment_manager
+      POSTGRES_USER: ${POSTGRES_USER:-qlcc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Hay dat POSTGRES_PASSWORD trong file .env}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - qlcc-pgdata:/var/lib/postgresql
+    ports:
+      - "5452:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qlcc} -d apartment_manager"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    image: qlcc-web:latest
+    container_name: qlcc-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Main: "Host=db;Port=5432;Database=apartment_manager;Username=${POSTGRES_USER:-qlcc};Password=${POSTGRES_PASSWORD}"
+      Jwt__Key: ${JWT_KEY:?Hay dat JWT_KEY (>= 32 ky tu) trong file .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin@2026}
+      Seed__Demo: ${SEED_DEMO:-true}
+      Seed__DemoPassword: ${DEMO_PASSWORD:-Demo@2026}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__User: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
+    volumes:
+      - qlcc-files:/app/data/files
+      # Khoá ký cookie đăng nhập: giữ lại khi tạo lại container (không bị đăng xuất)
+      - qlcc-keys:/app/data/keys
+    ports:
+      - "8170:8080"
+
+volumes:
+  qlcc-pgdata:
+  qlcc-files:
+  qlcc-keys:

@@ -1,0 +1,59 @@
+@inherits AppPage
+@inject CatalogService Catalog
+<div class="toolbar">
+    <MudTextField T="string" Value="_search" ValueChanged="s => { _search = s; _page = 1; return Reload(); }" Placeholder="Tìm tên, mã, mã số thuế" Adornment="Adornment.Start"
+                  AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="400" Class="search" />
+    <span class="flex-grow-1"></span>
+    @if (_canEdit) { <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => Edit(null)">Thêm đối tác</MudButton> }
+</div>
+<MudSimpleTable Dense="true" Hover="true">
+    <thead><tr><th>Mã</th><th>Tên đối tác</th><th>Loại</th><th>Mã số thuế</th><th>Điện thoại</th><th>Người đại diện</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var p in _data?.Items ?? [])
+    {
+        <tr class="@(p.IsActive ? "" : "muted")"><td>@p.Code</td><td>@p.Name<br /><small class="muted">@p.Address</small></td><td>@KindName(p.Kind)</td><td>@p.TaxCode</td><td>@p.Phone</td><td>@p.Representative</td>
+            <td class="nowrap">@if (_canEdit) { <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" OnClick="() => Edit(p)" /> }</td></tr>
+    }
+    </tbody>
+</MudSimpleTable>
+@if (_data is not null) { <Pager Page="_page" TotalPages="_data.TotalPages" Total="_data.Total" PageChanged="p => { _page = p; return Reload(); }" /> }
+<MudDialog @bind-Visible="_open" Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true }">
+    <TitleContent>Đối tác</TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="4"><MudTextField @bind-Value="_m.Code" Label="Mã" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="8"><MudSelect @bind-Value="_m.Kind" Label="Loại" Variant="Variant.Outlined">
+                @foreach (var k in Enum.GetValues<PartnerKind>()) { <MudSelectItem Value="k">@KindName(k)</MudSelectItem> }</MudSelect></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_m.Name" Label="Tên đối tác" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.TaxCode" Label="Mã số thuế" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Phone" Label="Điện thoại" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_m.Address" Label="Địa chỉ" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Email" Label="Email" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_m.Representative" Label="Người đại diện" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="_m.BankAccount" Label="Tài khoản ngân hàng" Variant="Variant.Outlined" /></MudItem>
+            <MudItem xs="12"><MudSwitch @bind-Value="_m.IsActive" Label="Đang giao dịch" Color="Color.Primary" /></MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _open = false">Huỷ</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="Busy" OnClick="Save">Lưu</MudButton>
+    </DialogActions>
+</MudDialog>
+@code {
+    private PagedResult<Partner>? _data;
+    private string? _search;
+    private int _page = 1;
+    private Partner _m = new();
+    private bool _open;
+    private bool _canEdit => Can(Permissions.ProjectManage);
+    public static string KindName(PartnerKind k) => k switch { PartnerKind.Customer => "Khách hàng", PartnerKind.Supplier => "Nhà cung cấp", PartnerKind.Both => "Khách hàng & NCC", _ => "Khác" };
+    protected override Task OnInitializedAsync() => Reload();
+    private async Task Reload() => _data = await Load(() => Catalog.PartnersAsync(_search, _page));
+    private void Edit(Partner? p)
+    {
+        _m = p is null ? new Partner() : new Partner { Id = p.Id, Code = p.Code, Name = p.Name, Kind = p.Kind, TaxCode = p.TaxCode, Address = p.Address, Phone = p.Phone,
+            Email = p.Email, Representative = p.Representative, BankAccount = p.BankAccount, IsActive = p.IsActive };
+        _open = true;
+    }
+    private async Task Save() { if (await Run(() => Catalog.SavePartnerAsync(_m), "Đã lưu đối tác")) { _open = false; await Reload(); } }
+}

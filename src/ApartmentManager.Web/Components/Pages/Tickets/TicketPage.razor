@@ -1,0 +1,117 @@
+@page "/tickets/{Id:guid}"
+@inherits AppPage
+@inject TicketService Svc
+@inject IDirectory Directory
+@if (_d is null) { <MudProgressLinear Indeterminate /> return; }
+@{ var t = _d.Ticket; }
+<PageTitle2 Title="@t.Title" Crumb="@($"Phản ánh {t.Code}")" Subtitle="@($"{(_d.ApartmentCode is null ? "Khu vực chung" : $"Căn {_d.ApartmentCode}")} · {_d.CategoryName} · {TicketService.ChannelName(t.Channel)} · tiếp nhận {Fmt.DT(t.CreatedAt)}")">
+    <Actions>
+        <StatusChip Value="L.Of(t.Priority)" /><StatusChip Value="L.Of(t.Status)" />
+        @if (_d.Overdue) { <StatusChip Text="Quá hạn SLA" Color="Color.Error" /> }
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/tickets">Danh sách</MudButton>
+    </Actions>
+</PageTitle2>
+<MudGrid>
+    <MudItem xs="12" md="8">
+        <MudPaper Outlined="true" Class="pa-4">
+            <div class="prewrap">@t.Description</div>
+            @if (t.Location is not null) { <MudText Typo="Typo.body2" Class="muted mt-2">Vị trí: @t.Location</MudText> }
+            @if (t.Resolution is not null) { <MudAlert Severity="@(t.Status == TicketStatus.Rejected ? Severity.Error : Severity.Success)" Dense="true" Class="mt-3"><b>@(t.Status == TicketStatus.Rejected ? "Lý do từ chối" : "Kết quả xử lý"):</b> @t.Resolution</MudAlert> }
+            @if (t.Rating is { } r) { <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Cư dân đánh giá @r★ @t.RatingComment</MudAlert> }
+        </MudPaper>
+        <MudPaper Outlined="true" Class="pa-4 mt-3">
+            <MudText Typo="Typo.h6" Class="mb-2">Trao đổi & lịch sử</MudText>
+            @foreach (var c in _d.Comments)
+            {
+                <div class="@($"comment {(c.SystemEvent is not null ? "comment-system" : c.FromResident ? "comment-resident" : c.IsInternal ? "comment-internal" : "")}")">
+                    <div class="d-flex"><b class="flex-grow-1">@(c.SystemEvent is not null ? "Hệ thống" : c.AuthorName ?? "Cư dân")
+                        @if (c.FromResident) { <StatusChip Text="Cư dân" Color="Color.Secondary" /> } @if (c.IsInternal) { <StatusChip Text="Nội bộ" Color="Color.Warning" /> }</b>
+                        <small class="muted">@Fmt.DT(c.CreatedAt)</small></div>
+                    <div class="prewrap">@c.Content</div>
+                </div>
+            }
+            @if (t.Status is not (TicketStatus.Closed or TicketStatus.Rejected))
+            {
+                <MudTextField @bind-Value="_comment" Label="Nội dung trao đổi" Lines="2" Variant="Variant.Outlined" Class="mt-3" />
+                <div class="d-flex align-center mt-2 gap-2">
+                    <MudCheckBox T="bool" @bind-Value="_internal" Label="Ghi chú nội bộ (cư dân không thấy)" Dense="true" Color="Color.Warning" />
+                    <span class="flex-grow-1"></span>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Busy || string.IsNullOrWhiteSpace(_comment)" OnClick="Comment">Gửi</MudButton>
+                </div>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="4">
+        <MudPaper Outlined="true" Class="pa-4">
+            <dl class="info">
+                <dt>Người báo</dt><dd>@t.ReporterName @t.ReporterPhone</dd>
+                <dt>Người xử lý</dt><dd>@(_d.AssigneeName ?? "Chưa phân công")</dd>
+                <dt>Hạn xử lý</dt><dd class="@(_d.Overdue ? "text-error" : "")">@Fmt.DT(t.DueAt)</dd>
+                @if (t.ResolvedAt is not null) { <dt>Xử lý xong</dt><dd>@Fmt.DT(t.ResolvedAt)</dd> }
+            </dl>
+            @if (Can(Permissions.TicketManage) && t.Status is not (TicketStatus.Closed or TicketStatus.Rejected))
+            {
+                <MudDivider Class="my-3" />
+                <MudSelect T="Guid?" @bind-Value="_assignee" Label="Phân công cho" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var h in _handlers) { <MudSelectItem T="Guid?" Value="h.Key">@h.Value</MudSelectItem> }
+                </MudSelect>
+                <MudSelect T="TicketPriority" @bind-Value="_priority" Label="Ưu tiên" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2">
+                    @foreach (var p in Enum.GetValues<TicketPriority>()) { <MudSelectItem Value="p">@TicketService.PriorityName(p)</MudSelectItem> }
+                </MudSelect>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" Class="mt-2" Disabled="_assignee is null || Busy" OnClick="Assign">Phân công</MudButton>
+            }
+            <div class="d-flex flex-column gap-2 mt-3">
+                @if (CanAct && t.Status is TicketStatus.New or TicketStatus.Assigned) { <MudButton Variant="Variant.Outlined" OnClick="() => Change(TicketStatus.InProgress)">Bắt đầu xử lý</MudButton> }
+                @if (CanAct && t.Status is TicketStatus.New or TicketStatus.Assigned or TicketStatus.InProgress) { <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => Change(TicketStatus.Resolved)">Báo đã xử lý</MudButton> }
+                @if (Can(Permissions.TicketManage) && t.Status is TicketStatus.New or TicketStatus.Assigned or TicketStatus.InProgress) { <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="() => Change(TicketStatus.Rejected)">Từ chối</MudButton> }
+                @if (Can(Permissions.TicketManage) && t.Status == TicketStatus.Resolved) { <MudButton Variant="Variant.Outlined" Color="Color.Success" OnClick="() => Change(TicketStatus.Closed)">Đóng phản ánh</MudButton> }
+                @if (CanAct && t.Status == TicketStatus.Resolved) { <MudButton Variant="Variant.Text" OnClick="() => Change(TicketStatus.InProgress)">Mở lại</MudButton> }
+            </div>
+        </MudPaper>
+        <div class="mt-3"><AttachmentsPanel OwnerType="ticket" OwnerId="Id" Title="Ảnh / file" /></div>
+    </MudItem>
+</MudGrid>
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private TicketDetail? _d;
+    private Dictionary<Guid, string> _handlers = [];
+    private Guid? _assignee;
+    private TicketPriority _priority;
+    private string? _comment;
+    private bool _internal;
+    private bool CanAct => Can(Permissions.TicketManage) || (Can(Permissions.TicketHandle) && _d?.Ticket.AssigneeId == Me.UserId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await Reload();
+        if (_d is not null && Can(Permissions.TicketManage))
+        {
+            var ids = await Directory.StaffWithPermissionAsync(_d.Ticket.ProjectId, Permissions.TicketHandle);
+            _handlers = await Directory.NamesAsync(ids);
+        }
+    }
+
+    private async Task Reload()
+    {
+        _d = await Load(() => Svc.GetAsync(Id));
+        if (_d is not null) { _assignee = _d.Ticket.AssigneeId; _priority = _d.Ticket.Priority; }
+    }
+
+    private async Task Assign() { if (await Run(() => Svc.AssignAsync(Id, _assignee!.Value, _priority), "Đã phân công")) await Reload(); }
+
+    private async Task Change(TicketStatus to)
+    {
+        string? note = null;
+        if (to is TicketStatus.Resolved or TicketStatus.Rejected)
+        {
+            note = await Prompt(to == TicketStatus.Resolved ? "Kết quả xử lý" : "Từ chối phản ánh", to == TicketStatus.Resolved ? "Đã làm gì (cư dân sẽ thấy)" : "Lý do (cư dân sẽ thấy)");
+            if (note is null) return;
+        }
+        if (await Run(() => Svc.ChangeStatusAsync(Id, to, note), "Đã cập nhật")) await Reload();
+    }
+
+    private async Task Comment()
+    {
+        if (await Run(() => Svc.AddCommentAsync(Id, _comment!, _internal), "Đã gửi")) { _comment = null; _internal = false; await Reload(); }
+    }
+}
