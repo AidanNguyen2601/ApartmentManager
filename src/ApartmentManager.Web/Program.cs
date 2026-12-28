@@ -36,6 +36,16 @@ builder.Services.AddScoped<CircuitHandler, UserCircuitHandler>();
 builder.Services.AddApartmentManager(config, runJobs: config.GetValue("Jobs:Enabled", true));
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<CookieValidator>();
+// Thông báo đẩy về điện thoại cư dân (Firebase). Chưa có file khoá Push:Fcm → tự tắt.
+builder.Services.Configure<ApartmentManager.Web.Push.FcmOptions>(o =>
+{
+    config.GetSection("Push:Fcm").Bind(o);
+    // đường dẫn tương đối tính từ thư mục ứng dụng (Windows Service chạy với thư mục hiện tại là System32)
+    if (!string.IsNullOrWhiteSpace(o.CredentialsFile) && !Path.IsPathRooted(o.CredentialsFile))
+        o.CredentialsFile = Path.Combine(builder.Environment.ContentRootPath, o.CredentialsFile);
+});
+builder.Services.AddHttpClient(ApartmentManager.Web.Push.FcmPushSender.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<IPushSender, ApartmentManager.Web.Push.FcmPushSender>();
 
 // Khoá ký cookie đăng nhập: lưu ra thư mục cố định (Docker gắn volume riêng) để
 // tạo lại container / khởi động lại không làm mọi người bị đăng xuất.

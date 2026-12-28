@@ -42,7 +42,10 @@ services:
       Smtp__User: ${SMTP_USER:-}
       Smtp__Password: ${SMTP_PASSWORD:-}
       Smtp__From: ${SMTP_FROM:-}
+      # Thông báo đẩy app cư dân: đặt file khoá Firebase tại secrets/firebase.json (không có file = tắt)
+      Push__Fcm__CredentialsFile: /app/secrets/firebase.json
     volumes:
+      - ./secrets:/app/secrets:ro
       - qlcc-files:/app/data/files
       # Khoá ký cookie đăng nhập: giữ lại khi tạo lại container (không bị đăng xuất)
       - qlcc-keys:/app/data/keys

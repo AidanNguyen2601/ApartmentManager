@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../push.dart';
 import '../widgets.dart';
 import 'account.dart';
 import 'amenities.dart';
@@ -73,6 +74,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _go(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     if (mounted) setState(() => _key++); // cập nhật số liệu khi quay lại
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // App vừa được mở bằng cách bấm vào thông báo đẩy → mở luôn màn hình Thông báo
+    if (Push.consumeOpenPending()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _go(const NotificationsScreen());
+      });
+    }
   }
 
   @override

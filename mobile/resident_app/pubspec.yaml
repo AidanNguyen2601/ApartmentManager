@@ -11,6 +11,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Thông báo đẩy (cần cấu hình Firebase cho app: xem README)
+  firebase_core: ^4.1.0
+  firebase_messaging: ^16.0.0
   http: ^1.7.0
   http_parser: ^4.1.2
   image_picker: ^1.1.2

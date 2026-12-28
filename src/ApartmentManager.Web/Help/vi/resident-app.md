@@ -34,6 +34,16 @@ Hướng dẫn dùng app Cư dân trên điện thoại, để Ban quản lý h�
 - **Hotline Ban quản lý** (nếu dự án đã khai báo): bấm để gọi.
 - Chuông trên cùng: thông báo cá nhân (hoá đơn mới, phản ánh được cập nhật, lượt đặt được duyệt, khách đã vào...). Bấm từng thông báo để đánh dấu đã đọc, hoặc **Đọc hết**.
 
+## Thông báo trên điện thoại {#app-push}
+
+- Mọi thông báo gửi cư dân (hoá đơn phát hành, phản ánh được cập nhật, lượt đặt được duyệt / từ chối, khách đã vào, bưu phẩm đến, thông báo BQL vừa đăng...) vừa vào chuông trong app vừa **hiện trên điện thoại**, kể cả khi app đang tắt.
+- Lần đầu đăng nhập, app hỏi **cho phép thông báo** — cư dân chọn *Cho phép*. Lỡ từ chối thì bật lại trong *Cài đặt › Ứng dụng › Cư dân › Thông báo* của điện thoại.
+- Bấm vào thông báo: app mở màn hình *Thông báo*. Khi đang dùng app, thông báo hiện thành dải ở cuối màn hình, bấm **Xem** để mở.
+- Thông báo đến **đúng ngôn ngữ** app đang chọn trên máy đó (nội dung do BQL soạn giữ nguyên như khi nhập).
+- **Đăng xuất** thì máy đó thôi nhận thông báo. Tài khoản bị khoá không nhận thông báo.
+
+> Thông báo đẩy chỉ hoạt động khi quản trị hệ thống đã cấu hình Firebase (đặt file khoá trên máy chủ). Chưa cấu hình thì cư dân vẫn xem đầy đủ ở chuông trong app.
+
 ## Hoá đơn và chuyển khoản VietQR {#app-invoices}
 
 1. **Hoá đơn** liệt kê theo kỳ, kèm hạn thanh toán và trạng thái: *Chưa thanh toán*, *Thanh toán một phần*, *Đã thanh toán*, *Đã huỷ*.
@@ -85,4 +95,5 @@ Hướng dẫn dùng app Cư dân trên điện thoại, để Ban quản lý h�
 - **"Tên đăng nhập hoặc mật khẩu không đúng"**: kiểm tra số điện thoại đúng như trong hồ sơ; quên mật khẩu thì **Cấp lại mật khẩu**. Tài khoản bị khoá ở web thì **Mở khoá**.
 - **Đã chuyển khoản nhưng hoá đơn chưa cập nhật**: kế toán cần xác nhận ở *Thanh toán › Chờ xác nhận*.
 - **Không thấy thông báo mới**: thông báo phải được *Đăng* (không phải bản nháp), còn hạn và gửi đúng toà của cư dân.
+- **Điện thoại không hiện thông báo** (trong chuông vẫn có): cư dân chưa cho phép thông báo cho app trong Cài đặt điện thoại, chế độ tiết kiệm pin chặn app, hoặc hệ thống chưa cấu hình Firebase. Đăng xuất rồi đăng nhập lại để app đăng ký lại.
 - **Cư dân dùng tiếng Anh**: chọn *English* ở màn hình đăng nhập hoặc *Tài khoản › Ngôn ngữ*.

@@ -55,7 +55,7 @@ Mỗi kịch bản mô tả một quy trình từ đầu đến cuối: ai làm,
 ## 7. Thông báo cư dân {#sc-notice}
 
 1. **CSKH** soạn thông báo ở *Thông báo cư dân*: loại, toà nhận (bỏ trống = toàn dự án), ghim, yêu cầu xác nhận đã đọc, ngày hết hạn. Lưu nháp.
-2. **Trưởng BQL** kiểm tra và bấm **Đăng**; thông báo hiện ở mục *Thông báo BQL* và chuông thông báo trong app cư dân (cư dân thấy khi mở app — hiện chưa gửi thông báo đẩy về điện thoại).
+2. **Trưởng BQL** kiểm tra và bấm **Đăng**; thông báo hiện ở mục *Thông báo BQL*, chuông thông báo trong app và được **đẩy về điện thoại** cư dân (khi hệ thống đã cấu hình Firebase — xem *App cư dân › Thông báo trên điện thoại*).
 3. Theo dõi **Mức độ tiếp cận** (số tài khoản đã đọc / đã xác nhận) và báo cáo *Mức độ tiếp cận thông báo*.
 
 ## 8. Bảo trì thiết bị {#sc-maintenance}

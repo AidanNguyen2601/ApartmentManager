@@ -10,6 +10,7 @@
 - Báo cáo: view dữ liệu ở `ReportViewsSql` (hằng `...V1` đã dùng trong migration — không sửa; đổi view thì thêm `ViewsV2` + migration mới). Báo cáo chuẩn thêm vào `StandardReports.All` (SQL trên `report.*`, cột đặt tên tiếng Việt bằng AS "..."). Mọi câu lệnh chạy qua `ReportEngine` (tài khoản chỉ đọc), không chạy SQL báo cáo bằng kết nối chính.
 - Quyền mới: thêm vào `Permissions.All`; nếu tách từ quyền cũ thì khai báo trong `Permissions.SplitFrom` để vai trò hiện có được cấp tự động khi nâng cấp.
 - Phân hệ không tham chiếu lẫn nhau; giao tiếp qua `SharedKernel` (`IBillableSource` đưa phí xe/tiện ích vào hoá đơn, `IDashboardContributor`, `IScheduledJob`, `INotificationService`).
+- Thông báo đẩy: phân hệ chỉ gọi `INotificationService.NotifyAsync` — thông báo tự vào chuông và tự đẩy về điện thoại cư dân (`PushQueue` → `PushDispatcher` chạy nền → `IPushSender`/`FcmPushSender`, dịch theo ngôn ngữ máy). Không gọi Firebase trực tiếp. Khoá Firebase: `secrets/firebase.json` (Docker) / `data/firebase.json`, không commit.
 - Service tạo DbContext mỗi thao tác qua `IAppDbFactory` — không inject DbContext vào component Blazor.
 - EF: không lọc (`Where`) sau khi đã `Select` sang record — lọc trước rồi mới chiếu (EF không dịch được).
 - Đổi model → tạo migration (`dotnet ef migrations add <Ten> -p src/ApartmentManager.Infrastructure -s src/ApartmentManager.Infrastructure -o Persistence/Migrations`). Không sửa migration đã chạy.

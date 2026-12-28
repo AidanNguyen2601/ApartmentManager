@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../push.dart';
 import '../widgets.dart';
 import 'account.dart';
 import 'home.dart';
@@ -23,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() { _busy = true; _error = null; });
     try {
       await api.login(_server.text, _phone.text, _pwd.text);
+      Push.register(); // xin quyền + gửi mã máy nhận thông báo đẩy (không chờ)
       if (!mounted) return;
       final mustChange = api.user?['mustChangePassword'] == true;
       Navigator.of(context).pushReplacement(MaterialPageRoute(

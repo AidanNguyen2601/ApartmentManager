@@ -89,6 +89,20 @@ public interface IEmailSender
     Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default);
 }
 
+/// <summary>Một thiết bị nhận thông báo đẩy: mã thiết bị (FCM token) + ngôn ngữ app trên máy đó.</summary>
+public sealed record PushTarget(string Token, string Lang);
+
+/// <summary>Nội dung thông báo đẩy (tiêu đề, nội dung gốc tiếng Việt; bên gửi tự dịch theo ngôn ngữ từng máy).</summary>
+public sealed record PushMessage(string Title, string Body, string? Link, string? Module);
+
+/// <summary>Gửi thông báo đẩy về điện thoại (Firebase Cloud Messaging). Chưa cấu hình thì <see cref="IsConfigured"/> = false.</summary>
+public interface IPushSender
+{
+    bool IsConfigured { get; }
+    /// <returns>Các mã thiết bị không còn hợp lệ (app đã gỡ / mã hết hạn) để xoá khỏi danh sách.</returns>
+    Task<IReadOnlyList<string>> SendAsync(IReadOnlyList<PushTarget> targets, PushMessage message, CancellationToken ct = default);
+}
+
 /// <summary>Lưu file. Bản hiện tại lưu đĩa cục bộ (volume Docker); có thể thay bằng MinIO/S3.</summary>
 public interface IFileStorage
 {

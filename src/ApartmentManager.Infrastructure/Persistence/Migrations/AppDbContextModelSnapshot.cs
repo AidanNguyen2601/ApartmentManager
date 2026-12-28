@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227114109_Reporting";
+    public override string LastMigrationId => "20261227143817_DeviceTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1189,6 +1189,46 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_departments_parent_id");
 
                 b.ToTable("departments", "catalog");
+            });
+
+        modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.DeviceToken", b =>
+            {
+                b.Property<string>("Token")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("token");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Lang")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)")
+                    .HasColumnName("lang");
+
+                b.Property<DateTime>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("platform");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Token")
+                    .HasName("pk_device_tokens");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_device_tokens_user_id");
+
+                b.ToTable("device_tokens", "core");
             });
 
         modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.Notification", b =>
@@ -2765,6 +2805,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_departments_departments_parent_id");
 
                 b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.DeviceToken", b =>
+            {
+                b.HasOne("ApartmentManager.Modules.Core.Domain.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_device_tokens_users_user_id");
             });
 
         modelBuilder.Entity("ApartmentManager.Modules.Core.Domain.UserBuilding", b =>

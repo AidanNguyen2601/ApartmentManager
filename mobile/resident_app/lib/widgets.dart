@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'i18n.dart';
+import 'push.dart';
 
 /// Tải dữ liệu bằng Future, có vòng chờ, báo lỗi + thử lại, kéo để làm mới.
 class AsyncView<T> extends StatefulWidget {
@@ -121,6 +122,7 @@ class LanguageSwitch extends StatelessWidget {
         selected: {appLang.value},
         onSelectionChanged: (s) async {
           await setLanguage(s.first);
+          Push.register(); // máy chủ gửi thông báo đẩy theo ngôn ngữ mới (chưa đăng nhập thì bỏ qua)
           onChanged?.call();
         },
       );

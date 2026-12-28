@@ -10,7 +10,7 @@ namespace ApartmentManager.Modules.Core.Application;
 
 public sealed record NotificationItem(Guid Id, string Title, string Message, string? Link, string? Module, DateTime CreatedAt, bool IsRead);
 
-public sealed class NotificationService(IAppDbFactory dbf, IEmailSender email, ILogger<NotificationService> log) : INotificationService
+public sealed class NotificationService(IAppDbFactory dbf, IEmailSender email, IPushSender push, PushQueue pushQueue, ILogger<NotificationService> log) : INotificationService
 {
     public async Task NotifyAsync(IEnumerable<Guid> userIds, string title, string message, string? link = null,
         string? module = null, string? dedupKey = null, bool sendEmail = false, CancellationToken ct = default)
@@ -27,6 +27,10 @@ public sealed class NotificationService(IAppDbFactory dbf, IEmailSender email, I
         foreach (var id in ids)
             db.Set<Notification>().Add(new Notification { UserId = id, Title = Cut(title, 300), Message = message, Link = link, Module = module, DedupKey = dedupKey });
         await db.SaveChangesAsync(ct);
+
+        // Thông báo đẩy về điện thoại (chỉ máy đã đăng ký qua app cư dân); gửi nền, không chờ
+        if (push.IsConfigured && !pushQueue.Enqueue(new PushJob(ids, new PushMessage(Cut(title, 300), message, link, module))))
+            log.LogWarning("Hàng đợi thông báo đẩy đầy, bỏ qua {Title}", title);
 
         if (sendEmail && email.IsConfigured)
         {

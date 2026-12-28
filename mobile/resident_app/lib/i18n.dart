@@ -48,6 +48,7 @@ const _en = <String, String>{
   'Huỷ': 'Cancel',
   'Gửi': 'Send',
   'Đóng': 'Close',
+  'Xem': 'View',
   'Ngôn ngữ': 'Language',
   'đ': 'VND',
   'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.': 'Your session has expired. Please sign in again.',

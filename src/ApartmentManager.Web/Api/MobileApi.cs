@@ -20,6 +20,7 @@ public sealed record CommentRequest(string Content);
 public sealed record RateRequest(int Rating, string? Comment);
 public sealed record BookingRequest(Guid AmenityId, Guid ApartmentId, DateOnly Date, TimeOnly Start, int Slots, int Guests, string? Note);
 public sealed record ReadNoticeRequest(bool Acknowledge);
+public sealed record DeviceRequest(string Token, string? Platform);
 public sealed record VisitRequest(Guid ApartmentId, string VisitorName, string? Phone, int GroupSize, string? VehiclePlate, Guid? PurposeId, string? Note,
     DateOnly VisitDate, DateOnly? ValidUntil);
 public sealed record HomeSummary(MyApartment Apartment, decimal Outstanding, int UnpaidInvoices, int OpenTickets, int UnreadNotices, int PendingParcels,
@@ -149,6 +150,16 @@ public static class MobileApi
         g.MapGet("/notifications/unread-count", async (MyNotifications n) => new { count = await n.UnreadCountAsync() });
         g.MapPost("/notifications/{id:guid}/read", async (Guid id, MyNotifications n) => { await n.MarkReadAsync(id); return Results.NoContent(); });
         g.MapPost("/notifications/read-all", async (MyNotifications n) => { await n.MarkReadAsync(null); return Results.NoContent(); });
+
+        // ---------------- Thông báo đẩy (Firebase) ----------------
+        // App gửi mã thiết bị khi đăng nhập / mở app / đổi ngôn ngữ (ngôn ngữ lấy từ Accept-Language); đăng xuất thì huỷ.
+        g.MapGet("/devices/status", (IPushSender push) => new { enabled = push.IsConfigured });
+        g.MapPost("/devices", async (DeviceRequest r, DeviceService s) =>
+        {
+            await s.RegisterAsync(r.Token, r.Platform, Localization.L10n.Lang);
+            return Results.NoContent();
+        });
+        g.MapPost("/devices/unregister", async (DeviceRequest r, DeviceService s) => { await s.UnregisterAsync(r.Token); return Results.NoContent(); });
 
         // Mã QR từ chuỗi bất kỳ (mã khách cho bảo vệ quét) — không chứa dữ liệu nhạy cảm
         g.MapGet("/qr.png", (string text) =>

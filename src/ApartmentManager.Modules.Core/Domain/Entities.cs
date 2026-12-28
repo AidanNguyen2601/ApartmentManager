@@ -95,6 +95,21 @@ public class Attachment : Entity
     public string? Category { get; set; }
 }
 
+/// <summary>Điện thoại của cư dân đã đăng ký nhận thông báo đẩy (một tài khoản có thể có nhiều máy).</summary>
+[NotAudited]
+public class DeviceToken
+{
+    /// <summary>Mã thiết bị do Firebase cấp (khoá chính).</summary>
+    public string Token { get; set; } = "";
+    public Guid UserId { get; set; }
+    /// <summary>android / ios.</summary>
+    public string Platform { get; set; } = "";
+    /// <summary>Ngôn ngữ app trên máy đó (vi / en) để gửi đúng ngôn ngữ.</summary>
+    public string Lang { get; set; } = "vi";
+    public DateTime CreatedAt { get; set; }
+    public DateTime LastSeenAt { get; set; }
+}
+
 /// <summary>Cấu hình riêng của từng người dùng (giao diện, bố cục lưới...), lưu dạng JSON theo khoá.</summary>
 [NotAudited]
 public class UserPreference

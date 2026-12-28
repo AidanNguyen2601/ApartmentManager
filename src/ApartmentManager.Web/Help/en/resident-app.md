@@ -34,6 +34,16 @@ How residents use the Resident mobile app, so the management office can support 
 - **Management hotline** (if the project has one): tap to call.
 - The bell at the top: personal notifications (new invoice, request updated, booking approved, visitor checked in...). Tap one to mark it read, or **Mark all read**.
 
+## Phone notifications {#app-push}
+
+- Every notification sent to residents (invoice issued, request updated, booking approved / rejected, visitor checked in, parcel arrived, new management notice...) goes to the app's bell **and pops up on the phone**, even when the app is closed.
+- On first sign-in the app asks to **allow notifications** — residents choose *Allow*. If they declined, turn it back on under the phone's *Settings › Apps › Resident › Notifications*.
+- Tapping a notification opens the *Notifications* screen. While the app is in use, the notification shows as a bar at the bottom; tap **View** to open it.
+- Notifications arrive in the **language** selected in the app on that phone (content written by management stays as entered).
+- **Signing out** stops notifications on that phone. Locked accounts receive no notifications.
+
+> Push notifications work only after the system administrator has configured Firebase (key file on the server). Until then residents still see everything in the app's bell.
+
 ## Invoices and VietQR transfer {#app-invoices}
 
 1. **Invoices** are listed by period with due date and status: *Unpaid*, *Partially paid*, *Paid*, *Cancelled*.
@@ -85,4 +95,5 @@ How residents use the Resident mobile app, so the management office can support 
 - **"Incorrect username or password"**: make sure the phone number matches the profile; if the password is forgotten use **Reset password**. If the account was locked on the web, **Unlock** it.
 - **Transferred but the invoice did not update**: the accountant must confirm it under *Payments › Awaiting confirmation*.
 - **New notice not showing**: it must be *Published* (not a draft), not expired, and sent to the resident's building.
+- **Phone shows no notification** (but the bell has it): the resident has not allowed notifications for the app in phone settings, battery saver blocks the app, or Firebase is not configured. Sign out and back in to register the phone again.
 - **Resident prefers English**: choose *English* on the sign-in screen or under *Account › Language*.

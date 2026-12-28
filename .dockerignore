@@ -7,3 +7,4 @@ tests/
 .vs/
 .env
 *.md
+secrets/

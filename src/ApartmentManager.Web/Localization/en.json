@@ -533,6 +533,7 @@
   "Mô tả" : "Description",
   "Mô tả (kích thước, số kiện)" : "Description (size, number of packages)",
   "Mật khẩu" : "Password",
+  "Mã điện thoại nhận thông báo không hợp lệ." : "Invalid notification device token.",
   "Mật khẩu ban đầu" : "Initial password",
   "Mật khẩu hiện tại" : "Current password",
   "Mật khẩu hiện tại không đúng." : "The current password is incorrect.",

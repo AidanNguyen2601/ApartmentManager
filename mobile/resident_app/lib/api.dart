@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n.dart';
+import 'push.dart';
 
 export 'i18n.dart'; // màn hình nào import api.dart cũng dùng được tr()
 
@@ -39,7 +40,7 @@ class Api {
       try {
         user = Map<String, dynamic>.from(await get('/me') as Map);
       } catch (_) {
-        await logout();
+        await logout(remote: false);
       }
     }
   }
@@ -56,7 +57,7 @@ class Api {
 
   Future<dynamic> _handle(http.Response r) async {
     if (r.statusCode == 401) {
-      await logout();
+      await logout(remote: false); // phiên đã hết hạn: máy chủ không nhận lệnh huỷ thiết bị nữa
       onUnauthorized?.call();
       throw ApiException(tr('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'), 401);
     }
@@ -101,7 +102,9 @@ class Api {
     await p.setString('user', jsonEncode(user));
   }
 
-  Future<void> logout() async {
+  /// Đăng xuất. [remote] = true: báo máy chủ thôi gửi thông báo đẩy về máy này.
+  Future<void> logout({bool remote = true}) async {
+    if (remote && token != null) await Push.unregister(authHeaders);
     token = null;
     user = null;
     final p = await SharedPreferences.getInstance();

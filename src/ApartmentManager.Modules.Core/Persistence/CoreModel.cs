@@ -77,6 +77,16 @@ public static class CoreModel
             e.Property(x => x.Value).HasColumnType("jsonb");
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        mb.Entity<DeviceToken>(e =>
+        {
+            e.ToTable("device_tokens", "core");
+            e.HasKey(x => x.Token);
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Token).HasMaxLength(512);
+            e.Property(x => x.Platform).HasMaxLength(20);
+            e.Property(x => x.Lang).HasMaxLength(5);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         mb.Entity<SystemSetting>(e =>
         {
             e.ToTable("settings", "core");

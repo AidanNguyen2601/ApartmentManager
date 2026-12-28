@@ -141,6 +141,23 @@ public sealed class JobRunner(IServiceScopeFactory scopes, ILogger<JobRunner> lo
     }
 }
 
+/// <summary>Lấy các lượt thông báo đẩy trong hàng đợi và gửi lần lượt (Firebase). Lỗi một lượt không chặn các lượt sau.</summary>
+public sealed class PushDispatcher(ApartmentManager.Modules.Core.Application.PushQueue queue, IServiceScopeFactory scopes, ILogger<PushDispatcher> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await foreach (var job in queue.Reader.ReadAllAsync(stoppingToken))
+        {
+            try
+            {
+                using var scope = scopes.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<ApartmentManager.Modules.Core.Application.PushDelivery>().DeliverAsync(job, stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "Gửi thông báo đẩy lỗi"); }
+        }
+    }
+}
+
 public static class InfrastructureSetup
 {
     /// <summary>Đăng ký hạ tầng + toàn bộ phân hệ. ICurrentUser do tầng Web cung cấp.</summary>
@@ -163,6 +180,7 @@ public static class InfrastructureSetup
         ApartmentManager.Modules.Reports.ReportsModuleRegistration.AddReportsModule(s);
 
         if (runJobs) s.AddHostedService<JobRunner>();
+        s.AddHostedService<PushDispatcher>();
         return s;
     }
 }
